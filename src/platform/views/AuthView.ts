@@ -1,5 +1,6 @@
 import { api } from '../api.ts';
 import type { UserPublic } from '../types.ts';
+import { brandMarkSvg } from '../icons.ts';
 import { esc } from '../utils.ts';
 
 export function renderAuthView(
@@ -14,7 +15,7 @@ export function renderAuthView(
     <div class="auth-wrap">
       <div class="auth-card">
         <div class="auth-head">
-          <div class="brand-mark">🚀</div>
+          <div class="brand-mark">${brandMarkSvg(40)}</div>
           <h1>${isLogin ? 'Masuk ke JedaGim' : 'Daftar Akun Pemain'}</h1>
           <p>
             ${

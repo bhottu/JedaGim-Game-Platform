@@ -1,4 +1,5 @@
 import { api } from '../api.ts';
+import { categoryIconSvg, icons, orbitCoverArtSvg } from '../icons.ts';
 import type { CategoryItem, GameItem, UserPublic } from '../types.ts';
 import { esc, fmtNum, safeThumb } from '../utils.ts';
 
@@ -18,14 +19,13 @@ function renderCardVisual(game: GameItem): string {
   if (thumb) {
     return `<img class="game-cover-img" src="${esc(thumb)}" alt="${esc(game.title)}" loading="lazy" />`;
   }
-  const icon = game.categoryIcon || (game.sourceType === 'internal' ? '🚀' : '🎮');
+  if (game.slug === 'lepas-landas' || game.sourceType === 'internal') {
+    return `<div class="game-cover-art">${orbitCoverArtSvg()}</div>`;
+  }
   return `
-    <div class="game-cover-art" style="background:
-      radial-gradient(circle at 24% 28%, ${esc(game.accentColor)}66 0%, transparent 52%),
-      radial-gradient(circle at 80% 72%, rgba(251, 191, 36, 0.32) 0%, transparent 48%),
-      linear-gradient(135deg, #07122b 0%, #0f1e45 60%, #061024 100%);">
-      <div class="cover-stars"></div>
-      <span class="cover-icon">${esc(icon)}</span>
+    <div class="game-cover-art cover-fallback">
+      ${icons.gamepad}
+      <span>${esc(game.title)}</span>
     </div>
   `;
 }
@@ -42,15 +42,15 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
 
       <section class="catalog-toolbar">
         <div class="catalog-heading">
-          <h2>Daftar Gim</h2>
+          <h2>Katalog Gim</h2>
           <span class="muted-count" id="catalog-count">Memuat...</span>
         </div>
         <div class="search-box">
-          <span class="search-icon">🔍</span>
+          <span class="search-icon">${icons.search}</span>
           <input
             type="search"
             id="home-search"
-            placeholder="Cari judul atau deskripsi gim..."
+            placeholder="Cari judul gim..."
             aria-label="Cari gim"
           />
         </div>
@@ -77,43 +77,36 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
       return;
     }
     heroEl.innerHTML = `
-      <section class="hero-card" style="--accent:${esc(featured.accentColor)}">
-        <div class="hero-glow"></div>
+      <section class="hero-card">
         <div class="hero-content">
-          <div class="hero-badges">
-            <span class="badge badge-gold">★ GIM UNGGULAN</span>
-            ${featured.badge ? `<span class="badge ${getBadgeTone(featured.badge)}">${esc(featured.badge)}</span>` : ''}
-            <span class="badge badge-ghost">${esc(featured.categoryIcon ?? '🎮')} ${esc(featured.categoryName ?? featured.categorySlug)}</span>
-          </div>
+          <span class="hero-eyebrow">Pilihan Utama · ${esc(featured.categoryName ?? featured.categorySlug)}</span>
           <h1 class="hero-title">${esc(featured.title)}</h1>
           <p class="hero-desc">${esc(featured.description || featured.subtitle)}</p>
           <div class="hero-actions">
-            <button type="button" class="btn btn-primary btn-lg" data-play="${esc(featured.slug)}">
-              ▶ Mainkan Sekarang
+            <button type="button" class="btn btn-primary" data-play="${esc(featured.slug)}">
+              ${icons.play} Mainkan
             </button>
             ${
               deps.user?.role === 'admin'
-                ? `<button type="button" class="btn btn-outline" id="hero-admin-add">+ Tambah Gim via URL</button>`
+                ? `<button type="button" class="btn btn-outline" id="hero-admin-add">${icons.plus} Tambah Gim</button>`
                 : !deps.user
-                  ? `<button type="button" class="btn btn-outline" id="hero-signup">Daftar & Simpan Profil</button>`
-                  : `<button type="button" class="btn btn-outline" id="hero-profile">Profil & Pengaturan</button>`
+                  ? `<button type="button" class="btn btn-outline" id="hero-signup">Daftar Gratis</button>`
+                  : `<button type="button" class="btn btn-outline" id="hero-profile">Profil</button>`
             }
-          </div>
-          <div class="hero-meta">
-            <span>🎮 ${fmtNum(featured.playCount)}× dimainkan</span>
-            <span>⚡ Langsung di Browser</span>
-            <span>📱 Mobile & Desktop</span>
+            <span class="hero-stat">${fmtNum(featured.playCount)} kali dimainkan</span>
           </div>
         </div>
-        <div class="hero-visual">
+        <div class="hero-visual" data-play="${esc(featured.slug)}">
           ${renderCardVisual(featured)}
         </div>
       </section>
     `;
 
-    heroEl.querySelector('[data-play]')?.addEventListener('click', (e) => {
-      const slug = (e.currentTarget as HTMLElement).getAttribute('data-play');
-      if (slug) deps.navigate(`/play/${slug}`);
+    heroEl.querySelectorAll('[data-play]').forEach((el) => {
+      el.addEventListener('click', () => {
+        const slug = el.getAttribute('data-play');
+        if (slug) deps.navigate(`/play/${slug}`);
+      });
     });
     heroEl.querySelector('#hero-admin-add')?.addEventListener('click', () => deps.navigate('/admin'));
     heroEl.querySelector('#hero-signup')?.addEventListener('click', () => deps.navigate('/register'));
@@ -123,8 +116,8 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
   const drawCategories = () => {
     const totalVisible = categories.reduce((sum, c) => sum + c.gameCount, 0);
     const pills = [
-      { slug: 'semua', icon: '🌌', name: 'Semua Gim', count: totalVisible },
-      ...categories.map((c) => ({ slug: c.slug, icon: c.icon, name: c.name, count: c.gameCount })),
+      { slug: 'semua', name: 'Semua Gim', count: totalVisible },
+      ...categories.map((c) => ({ slug: c.slug, name: c.name, count: c.gameCount })),
     ];
     stripEl.innerHTML = pills
       .map(
@@ -134,7 +127,7 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
           class="cat-pill ${activeCategory === p.slug ? 'active' : ''}"
           data-cat="${esc(p.slug)}"
         >
-          <span>${esc(p.icon)}</span>
+          <span class="cat-svg">${categoryIconSvg(p.slug)}</span>
           <span>${esc(p.name)}</span>
           <small>${p.count}</small>
         </button>`,
@@ -151,13 +144,12 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
   };
 
   const drawGrid = () => {
-    countEl.textContent = `${games.length} gim tersedia`;
+    countEl.textContent = `${games.length} gim`;
     if (games.length === 0) {
       gridEl.innerHTML = `
-        <div class="empty-card">
-          <div class="empty-icon">🛸</div>
-          <h3>Belum ada gim di kategori ini</h3>
-          <p>Coba pilih kategori lain atau hapus kata kunci pencarian.</p>
+        <div class="empty-card" style="grid-column:1/-1">
+          <h3>Tidak ada gim yang cocok</h3>
+          <p>Pilih kategori lain atau hapus kata kunci pencarian.</p>
           <button type="button" class="btn btn-outline" id="btn-reset-filter">Tampilkan Semua Gim</button>
         </div>
       `;
@@ -174,28 +166,25 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
     const cards = games
       .map(
         (g) => `
-        <article class="game-card" style="--accent:${esc(g.accentColor)}">
-          <div class="game-cover" data-play="${esc(g.slug)}">
+        <article class="game-card" data-play="${esc(g.slug)}" role="button" tabindex="0" aria-label="Mainkan ${esc(g.title)}">
+          <div class="game-cover">
             ${renderCardVisual(g)}
             ${
               g.badge || g.isFeatured
                 ? `<div class="game-cover-top">
                     ${g.badge ? `<span class="badge ${getBadgeTone(g.badge)}">${esc(g.badge)}</span>` : '<span></span>'}
-                    ${g.isFeatured ? '<span class="badge badge-gold">★</span>' : ''}
+                    ${g.isFeatured ? `<span class="badge badge-gold" title="Pilihan Utama">${icons.star}</span>` : ''}
                   </div>`
                 : ''
             }
+            <span class="game-play-hover" aria-hidden="true">${icons.play}</span>
           </div>
           <div class="game-body">
+            <h3 class="game-title">${esc(g.title)}</h3>
             <div class="game-cat-row">
-              <span>${esc(g.categoryIcon ?? '🎮')} ${esc(g.categoryName ?? g.categorySlug)}</span>
+              <span>${esc(g.categoryName ?? g.categorySlug)}</span>
               <span class="mono-dim">${fmtNum(g.playCount)} main</span>
             </div>
-            <h3 class="game-title">${esc(g.title)}</h3>
-            <p class="game-sub">${esc(g.subtitle || g.description)}</p>
-            <button type="button" class="btn btn-primary btn-block" data-play="${esc(g.slug)}">
-              ▶ Mainkan
-            </button>
           </div>
         </article>`,
       )
@@ -206,19 +195,18 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
         ? `
         <article class="game-card game-card-soon">
           <div class="soon-body">
-            <div class="soon-icon">✨</div>
             <h3>Gim Baru Segera Hadir</h3>
             <p>
               ${
                 deps.user?.role === 'admin'
-                  ? 'Anda bisa langsung menambahkan gim web-based baru lewat URL iframe di Dashboard Admin.'
+                  ? 'Tambahkan gim web baru lewat URL iframe di Dashboard Admin.'
                   : 'Nantikan rilis gim arcade, petualangan, balapan, dan strategi berikutnya di JedaGim.'
               }
             </p>
             ${
               deps.user?.role === 'admin'
-                ? `<button type="button" class="btn btn-outline" id="soon-admin-btn">+ Tambah Gim via URL</button>`
-                : `<span class="badge badge-ghost">Roadmap Portal</span>`
+                ? `<button type="button" class="btn btn-outline btn-sm" id="soon-admin-btn">${icons.plus} Tambah Gim</button>`
+                : ''
             }
           </div>
         </article>`
@@ -226,13 +214,24 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
 
     gridEl.innerHTML = cards + comingSoonCard;
 
-    gridEl.querySelectorAll('[data-play]').forEach((el) => {
-      el.addEventListener('click', () => {
+    gridEl.querySelectorAll('.game-card[data-play]').forEach((el) => {
+      const go = () => {
         const slug = el.getAttribute('data-play');
         if (slug) deps.navigate(`/play/${slug}`);
+      };
+      el.addEventListener('click', go);
+      el.addEventListener('keydown', (ev) => {
+        const key = (ev as KeyboardEvent).key;
+        if (key === 'Enter' || key === ' ') {
+          ev.preventDefault();
+          go();
+        }
       });
     });
-    gridEl.querySelector('#soon-admin-btn')?.addEventListener('click', () => deps.navigate('/admin'));
+    gridEl.querySelector('#soon-admin-btn')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      deps.navigate('/admin');
+    });
   };
 
   const refreshGames = async () => {
@@ -244,7 +243,7 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
       }
       drawGrid();
     } else {
-      gridEl.innerHTML = `<div class="empty-card"><p>Gagal memuat daftar gim.</p></div>`;
+      gridEl.innerHTML = `<div class="empty-card" style="grid-column:1/-1"><p>Gagal memuat daftar gim.</p></div>`;
     }
   };
 

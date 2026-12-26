@@ -1,5 +1,6 @@
 import { api } from '../api.ts';
 import type { UserPublic } from '../types.ts';
+import { icons } from '../icons.ts';
 import { esc, safeUrl, syncUserPrefsToGameStorage } from '../utils.ts';
 
 export async function renderPlayView(
@@ -66,17 +67,17 @@ export async function renderPlayView(
     <div class="theater-shell" id="theater-shell">
       <div class="theater-bar">
         <div class="theater-left">
-          <button type="button" class="btn btn-sm btn-outline" id="t-back">← Semua Gim</button>
+          <button type="button" class="btn btn-sm btn-outline" id="t-back">${icons.back} Semua Gim</button>
           <div class="theater-title-wrap">
             <strong>${esc(game.title)}</strong>
             ${game.badge ? `<span class="badge ${badgeTone}">${esc(game.badge)}</span>` : ''}
-            <span class="badge badge-ghost hide-mobile">${esc(game.categoryIcon ?? '🎮')} ${esc(game.categoryName ?? game.categorySlug)}</span>
+            <span class="badge badge-ghost hide-mobile">${esc(game.categoryName ?? game.categorySlug)}</span>
           </div>
         </div>
         <div class="theater-actions">
-          <button type="button" class="btn btn-sm btn-outline" id="t-reload" title="Muat ulang gim">↻</button>
-          <button type="button" class="btn btn-sm btn-outline" id="t-full" title="Layar penuh">⛶</button>
-          <a class="btn btn-sm btn-outline" href="${esc(safeGameSrc)}" target="_blank" rel="noopener noreferrer" title="Buka di tab baru">↗ Tab Baru</a>
+          <button type="button" class="btn btn-sm btn-outline" id="t-reload" title="Muat ulang gim" aria-label="Muat ulang gim">${icons.reload}</button>
+          <button type="button" class="btn btn-sm btn-outline" id="t-full" title="Layar penuh" aria-label="Layar penuh">${icons.fullscreen}</button>
+          <a class="btn btn-sm btn-outline" href="${esc(safeGameSrc)}" target="_blank" rel="noopener noreferrer" title="Buka di tab baru">${icons.external} <span class="hide-mobile">Tab Baru</span></a>
         </div>
       </div>
       <div class="theater-frame-wrap">
