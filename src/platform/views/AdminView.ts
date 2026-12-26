@@ -7,8 +7,9 @@ import type {
   UserPublic,
 } from '../types.ts';
 import { esc, fmtDate, fmtNum, getInitials, safeThumb, safeUrl } from '../utils.ts';
+import { renderSeoPanel } from './SeoView.ts';
 
-type AdminTab = 'games' | 'categories' | 'umkm' | 'users';
+type AdminTab = 'games' | 'categories' | 'umkm' | 'users' | 'seo';
 
 export async function renderAdminView(
   container: HTMLElement,
@@ -67,6 +68,7 @@ export async function renderAdminView(
         <button type="button" class="tab-pill" data-tab="categories">🏷️ Kategori</button>
         <button type="button" class="tab-pill" data-tab="umkm">🛰️ Iklan UMKM</button>
         <button type="button" class="tab-pill" data-tab="users">👥 Pengguna</button>
+        <button type="button" class="tab-pill" data-tab="seo">🔍 SEO & Google Tag</button>
       </div>
 
       <div id="adm-content"></div>
@@ -545,6 +547,7 @@ export async function renderAdminView(
     if (activeTab === 'games') drawGamesTab();
     else if (activeTab === 'categories') drawCategoriesTab();
     else if (activeTab === 'umkm') drawUmkmTab();
+    else if (activeTab === 'seo') void renderSeoPanel(contentEl as HTMLElement, navigate);
     else drawUsersTab();
   };
 

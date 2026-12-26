@@ -42,6 +42,12 @@ export async function renderPlayView(
     return;
   }
 
+  document.title = `${game.title} — Main Gratis di JedaGim`;
+  window.gtag?.('event', 'play_game', {
+    game_slug: game.slug,
+    game_title: game.title,
+    game_category: game.categorySlug,
+  });
   void api.recordPlay(game.slug);
 
   const isInternal = game.sourceType === 'internal';

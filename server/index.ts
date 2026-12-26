@@ -41,6 +41,14 @@ import {
   listPublicGames,
   updateGame,
 } from './gameService.js';
+import {
+  buildRobotsTxt,
+  buildSitemapXml,
+  computeSeoAudit,
+  getSeoSettings,
+  renderPortalHtml,
+  updateSeoSettings,
+} from './seoService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -294,18 +302,62 @@ fastify.get('/api/admin/users', async (request, reply) => {
   return { ok: true, users: listAllUsers() };
 });
 
+// ==================== SEO & GOOGLE TAG ANALYTICS ====================
+fastify.get('/robots.txt', async (_request, reply) => {
+  return reply.type('text/plain; charset=utf-8').send(buildRobotsTxt());
+});
+
+fastify.get('/sitemap.xml', async (_request, reply) => {
+  return reply.type('application/xml; charset=utf-8').send(buildSitemapXml());
+});
+
+fastify.get('/api/seo/public', async () => {
+  const s = getSeoSettings();
+  return {
+    ok: true,
+    seo: {
+      siteTitle: s.siteTitle,
+      siteDescription: s.siteDescription,
+      googleAnalyticsId: s.googleAnalyticsId,
+      googleTagManagerId: s.googleTagManagerId,
+    },
+  };
+});
+
+fastify.get('/api/admin/seo', async (request, reply) => {
+  if (!requireAdmin(request, reply)) return;
+  return { ok: true, settings: getSeoSettings(), audit: computeSeoAudit() };
+});
+
+fastify.patch('/api/admin/seo', async (request, reply) => {
+  if (!requireAdmin(request, reply)) return;
+  const body = (request.body ?? {}) as Record<string, unknown>;
+  const res = updateSeoSettings(body);
+  if (!res.ok) return reply.code(400).send(res);
+  return { ok: true, settings: res.settings, audit: computeSeoAudit() };
+});
+
 // ==================== STATIC & SPA FALLBACK ====================
 if (existsSync(join(distDir, 'index.html'))) {
   await fastify.register(fastifyStatic, {
     root: distDir,
     prefix: '/',
+    index: false,
+  });
+
+  fastify.get('/', async (request, reply) => {
+    return reply.type('text/html; charset=utf-8').send(renderPortalHtml(distDir, request.url));
   });
 
   fastify.setNotFoundHandler((request, reply) => {
     if (request.url.startsWith('/api/') || request.url.startsWith('/ws/')) {
       return reply.code(404).send({ ok: false, error: 'Endpoint tidak ditemukan.' });
     }
-    return reply.sendFile('index.html');
+    const cleanPath = request.url.split('?')[0] || '/';
+    if (/\.[a-zA-Z0-9]{1,8}$/.test(cleanPath) && !cleanPath.endsWith('.html')) {
+      return reply.code(404).send({ ok: false, error: 'File tidak ditemukan.' });
+    }
+    return reply.type('text/html; charset=utf-8').send(renderPortalHtml(distDir, cleanPath));
   });
 } else {
   fastify.get('/', async () => ({

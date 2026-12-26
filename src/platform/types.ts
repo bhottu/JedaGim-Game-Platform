@@ -75,3 +75,43 @@ export interface AdminUmkmItem {
   status: 'aktif' | 'nonaktif';
   createdAt: number;
 }
+
+export interface SeoSettings {
+  siteUrl: string;
+  siteTitle: string;
+  siteDescription: string;
+  siteKeywords: string;
+  ogImageUrl: string;
+  googleAnalyticsId: string;
+  googleTagManagerId: string;
+  googleSiteVerification: string;
+  robotsAllowIndex: boolean;
+}
+
+export type SeoChecklistStatus = 'pass' | 'warn' | 'fail';
+
+export interface SeoChecklistItem {
+  id: string;
+  category: 'Teknis' | 'Konten' | 'Analitik' | 'Indeksasi';
+  title: string;
+  status: SeoChecklistStatus;
+  summary: string;
+  actionHint: string;
+}
+
+export interface SeoGameIssue {
+  slug: string;
+  title: string;
+  issue: string;
+}
+
+export interface SeoAuditReport {
+  score: number;
+  passCount: number;
+  warnCount: number;
+  failCount: number;
+  totalVisibleGames: number;
+  gamesMissingDesc: SeoGameIssue[];
+  gamesMissingThumb: SeoGameIssue[];
+  checklist: SeoChecklistItem[];
+}

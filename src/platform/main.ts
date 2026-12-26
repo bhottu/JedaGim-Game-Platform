@@ -7,6 +7,13 @@ import { renderPlayView } from './views/PlayView.ts';
 import { renderAuthView } from './views/AuthView.ts';
 import { renderProfileView } from './views/ProfileView.ts';
 import { renderAdminView } from './views/AdminView.ts';
+import { renderSeoPage } from './views/SeoView.ts';
+
+declare global {
+  interface Window {
+    gtag?: (...args: unknown[]) => void;
+  }
+}
 
 const app = document.getElementById('app') as HTMLElement;
 let currentUser: UserPublic | null = null;
@@ -28,12 +35,14 @@ function renderNavbar() {
   const isHome = path === '/';
   const isProfile = path === '/profil';
   const isAdmin = path === '/admin';
+  const isSeo = path === '/admin/seo';
 
   const rightHtml = currentUser
     ? `
       ${
         currentUser.role === 'admin'
-          ? `<button type="button" class="nav-btn ${isAdmin ? 'active' : ''} nav-btn-admin" data-nav="/admin">🛡️ Admin</button>`
+          ? `<button type="button" class="nav-btn ${isAdmin ? 'active' : ''} nav-btn-admin" data-nav="/admin">🛡️ Admin</button>
+             <button type="button" class="nav-btn hide-mobile ${isSeo ? 'active' : ''}" data-nav="/admin/seo">🔍 SEO</button>`
           : ''
       }
       <button type="button" class="nav-user ${isProfile ? 'active' : ''}" data-nav="/profil">
@@ -140,8 +149,15 @@ async function renderRoute() {
     return;
   }
 
+  if (path === '/admin/seo') {
+    await renderSeoPage(mainEl, currentUser, navigate);
+    window.gtag?.('event', 'page_view', { page_path: path, page_title: document.title });
+    return;
+  }
+
   if (path === '/admin') {
     await renderAdminView(mainEl, currentUser, navigate);
+    window.gtag?.('event', 'page_view', { page_path: path, page_title: document.title });
     return;
   }
 
@@ -152,6 +168,7 @@ async function renderRoute() {
   }
 
   await renderHomeView(mainEl, { user: currentUser, navigate });
+  window.gtag?.('event', 'page_view', { page_path: path, page_title: document.title });
 }
 
 window.addEventListener('popstate', () => {

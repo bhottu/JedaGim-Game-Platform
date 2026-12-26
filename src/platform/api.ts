@@ -3,6 +3,8 @@ import type {
   AdminUmkmItem,
   CategoryItem,
   GameItem,
+  SeoAuditReport,
+  SeoSettings,
   UserPreferences,
   UserPublic,
 } from './types.ts';
@@ -101,4 +103,20 @@ export const api = {
   adminDeleteUmkm: (id: string) =>
     requestJson<{}>(`/api/admin/umkm/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   adminListUsers: () => requestJson<{ users: UserPublic[] }>('/api/admin/users'),
+  adminGetSeo: () =>
+    requestJson<{ settings: SeoSettings; audit: SeoAuditReport }>('/api/admin/seo'),
+  adminUpdateSeo: (payload: Partial<SeoSettings>) =>
+    requestJson<{ settings: SeoSettings; audit: SeoAuditReport }>('/api/admin/seo', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
+  publicSeo: () =>
+    requestJson<{
+      seo: {
+        siteTitle: string;
+        siteDescription: string;
+        googleAnalyticsId: string;
+        googleTagManagerId: string;
+      };
+    }>('/api/seo/public'),
 };
