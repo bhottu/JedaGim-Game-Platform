@@ -1,4 +1,5 @@
 import { api } from '../api.ts';
+import { t } from '../i18n.ts';
 import type { UserPublic } from '../types.ts';
 import { brandMarkSvg } from '../icons.ts';
 import { esc } from '../utils.ts';
@@ -16,14 +17,8 @@ export function renderAuthView(
       <div class="auth-card">
         <div class="auth-head">
           <div class="brand-mark">${brandMarkSvg(40)}</div>
-          <h1>${isLogin ? 'Masuk ke JedaGim' : 'Daftar Akun Pemain'}</h1>
-          <p>
-            ${
-              isLogin
-                ? 'Masuk untuk mengakses daftar gim, menyimpan profil, dan preferensi bermain.'
-                : 'Buat akun gratis—setelah mendaftar langsung diarahkan ke halaman daftar gim!'
-            }
-          </p>
+          <h1>${esc(isLogin ? t('auth.loginTitle') : t('auth.registerTitle'))}</h1>
+          <p>${esc(isLogin ? t('auth.loginDesc') : t('auth.registerDesc'))}</p>
         </div>
 
         <form id="auth-form" class="form-stack">
@@ -31,30 +26,30 @@ export function renderAuthView(
             !isLogin
               ? `
             <label class="field">
-              <span>Nama Tampilan (Nick Game)</span>
-              <input type="text" id="auth-name" maxlength="28" required placeholder="Contoh: RakaOrbit" autocomplete="name" />
+              <span>${esc(t('auth.nameLabel'))}</span>
+              <input type="text" id="auth-name" maxlength="28" required placeholder="${esc(t('auth.namePlaceholder'))}" autocomplete="name" />
             </label>`
               : ''
           }
           <label class="field">
-            <span>Email</span>
-            <input type="email" id="auth-email" required placeholder="nama@email.com" autocomplete="email" />
+            <span>${esc(t('auth.emailLabel'))}</span>
+            <input type="email" id="auth-email" required placeholder="${esc(t('auth.emailPlaceholder'))}" autocomplete="email" />
           </label>
           <label class="field">
-            <span>Kata Sandi</span>
-            <input type="password" id="auth-pass" required minlength="6" placeholder="Minimal 6 karakter" autocomplete="${isLogin ? 'current-password' : 'new-password'}" />
+            <span>${esc(t('auth.passLabel'))}</span>
+            <input type="password" id="auth-pass" required minlength="6" placeholder="${esc(t('auth.passPlaceholder'))}" autocomplete="${isLogin ? 'current-password' : 'new-password'}" />
           </label>
           <div id="auth-msg"></div>
           <button type="submit" class="btn btn-primary btn-block btn-lg" id="auth-submit">
-            ${isLogin ? 'Masuk & Lihat Daftar Gim' : 'Daftar & Mulai Main'}
+            ${esc(isLogin ? t('auth.loginBtn') : t('auth.registerBtn'))}
           </button>
         </form>
 
         <div class="auth-switch">
           ${
             isLogin
-              ? `Belum punya akun? <button type="button" class="link-btn" id="switch-mode">Daftar sekarang</button>`
-              : `Sudah punya akun? <button type="button" class="link-btn" id="switch-mode">Masuk di sini</button>`
+              ? `${esc(t('auth.noAccount'))} <button type="button" class="link-btn" id="switch-mode">${esc(t('auth.registerNow'))}</button>`
+              : `${esc(t('auth.hasAccount'))} <button type="button" class="link-btn" id="switch-mode">${esc(t('auth.loginHere'))}</button>`
           }
         </div>
       </div>
@@ -74,7 +69,7 @@ export function renderAuthView(
     e.preventDefault();
     msgEl.innerHTML = '';
     submitBtn.disabled = true;
-    submitBtn.textContent = isLogin ? 'Memverifikasi...' : 'Mendaftarkan...';
+    submitBtn.textContent = isLogin ? t('auth.loginBusy') : t('auth.registerBusy');
 
     const email = emailEl.value.trim();
     const password = passEl.value;
@@ -87,10 +82,10 @@ export function renderAuthView(
         });
 
     submitBtn.disabled = false;
-    submitBtn.textContent = isLogin ? 'Masuk & Lihat Daftar Gim' : 'Daftar & Mulai Main';
+    submitBtn.textContent = isLogin ? t('auth.loginBtn') : t('auth.registerBtn');
 
     if (!res.ok || !res.user) {
-      msgEl.innerHTML = `<div class="alert alert-error">${esc(res.error ?? 'Gagal memproses akun.')}</div>`;
+      msgEl.innerHTML = `<div class="alert alert-error">${esc(res.error ?? t('auth.errorFallback'))}</div>`;
       return;
     }
 

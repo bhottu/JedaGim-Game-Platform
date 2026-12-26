@@ -141,6 +141,41 @@ svg {
   color: #f3f4f6;
 }
 
+.lang-switch {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  padding: 2px;
+  border-radius: 8px;
+  border: 1px solid var(--border);
+  background: var(--bg-elev);
+  flex-shrink: 0;
+}
+
+.lang-opt {
+  border: none;
+  background: transparent;
+  color: var(--muted);
+  font-family: var(--font-mono);
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.03em;
+  padding: 4px 7px;
+  border-radius: 6px;
+  cursor: pointer;
+  line-height: 1;
+  transition: background 0.14s ease, color 0.14s ease;
+}
+
+.lang-opt:hover {
+  color: #ffffff;
+}
+
+.lang-opt.active {
+  background: #252b3b;
+  color: #ffffff;
+}
+
 .avatar-xs {
   width: 22px;
   height: 22px;
@@ -1628,6 +1663,10 @@ svg {
   .nav-user {
     padding: 6px 8px;
     font-size: 0.76rem;
+  }
+  .lang-opt {
+    padding: 4px 6px;
+    font-size: 0.68rem;
   }
   .search-box {
     min-width: 100%;

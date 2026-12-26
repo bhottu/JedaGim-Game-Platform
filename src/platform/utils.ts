@@ -1,4 +1,5 @@
 import type { UserPublic } from './types.ts';
+import { getIntlLocale } from './i18n.ts';
 
 export function esc(raw: string): string {
   return raw
@@ -27,13 +28,13 @@ export function safeThumb(raw: string): string {
 }
 
 export function fmtNum(n: number): string {
-  return Math.round(n).toLocaleString('id-ID');
+  return Math.round(n).toLocaleString(getIntlLocale());
 }
 
 export function fmtDate(ts: number): string {
   if (!ts) return '-';
   try {
-    return new Date(ts).toLocaleDateString('id-ID', {
+    return new Date(ts).toLocaleDateString(getIntlLocale(), {
       day: '2-digit',
       month: 'short',
       year: 'numeric',

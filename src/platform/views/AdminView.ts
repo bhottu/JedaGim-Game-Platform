@@ -1,4 +1,5 @@
 import { api } from '../api.ts';
+import { t, translateCategoryName } from '../i18n.ts';
 import { icons } from '../icons.ts';
 import type {
   AdminOverview,
@@ -26,11 +27,11 @@ export async function renderAdminView(
       <div class="page-container">
         <div class="empty-card">
           <div class="empty-icon">🛡️</div>
-          <h2>403 — Akses Khusus Admin</h2>
-          <p>Dashboard lengkap hanya dapat diakses oleh akun Admin. Akun pemain biasa hanya memiliki akses ke halaman Profil & Pengaturan.</p>
+          <h2>${esc(t('admin.forbiddenTitle'))}</h2>
+          <p>${esc(t('admin.forbiddenDesc'))}</p>
           <div class="hero-actions" style="justify-content:center">
-            <button type="button" class="btn btn-primary" id="go-home">← Kembali ke Daftar Gim</button>
-            <button type="button" class="btn btn-outline" id="go-prof">Buka Profil Saya</button>
+            <button type="button" class="btn btn-primary" id="go-home">${esc(t('admin.backHome'))}</button>
+            <button type="button" class="btn btn-outline" id="go-prof">${esc(t('admin.openProfile'))}</button>
           </div>
         </div>
       </div>
@@ -53,23 +54,23 @@ export async function renderAdminView(
     <div class="page-container">
       <div class="page-head">
         <div>
-          <h1>🛡️ Dashboard Admin</h1>
-          <p>Kelola katalog gim (tampilkan/sembunyikan & tambah gim lewat URL embed), kategori, iklan UMKM, dan pengguna.</p>
+          <h1>${esc(t('admin.title'))}</h1>
+          <p>${esc(t('admin.subtitle'))}</p>
         </div>
         <div class="head-actions">
-          <button type="button" class="btn btn-primary" id="adm-new-game">+ Tambah Gim (URL / Embed)</button>
-          <button type="button" class="btn btn-outline" id="adm-view-site">Lihat Portal</button>
+          <button type="button" class="btn btn-primary" id="adm-new-game">${esc(t('admin.newGameBtn'))}</button>
+          <button type="button" class="btn btn-outline" id="adm-view-site">${esc(t('admin.viewSiteBtn'))}</button>
         </div>
       </div>
 
       <div class="kpi-grid" id="adm-kpis"></div>
 
       <div class="admin-tabs">
-        <button type="button" class="tab-pill active" data-tab="games">🎮 Manajemen Gim</button>
-        <button type="button" class="tab-pill" data-tab="categories">🏷️ Kategori</button>
-        <button type="button" class="tab-pill" data-tab="umkm">🛰️ Iklan UMKM</button>
-        <button type="button" class="tab-pill" data-tab="users">👥 Pengguna</button>
-        <button type="button" class="tab-pill" data-tab="seo">🔍 SEO & Google Tag</button>
+        <button type="button" class="tab-pill active" data-tab="games">${esc(t('admin.tabGames'))}</button>
+        <button type="button" class="tab-pill" data-tab="categories">${esc(t('admin.tabCategories'))}</button>
+        <button type="button" class="tab-pill" data-tab="umkm">${esc(t('admin.tabUmkm'))}</button>
+        <button type="button" class="tab-pill" data-tab="users">${esc(t('admin.tabUsers'))}</button>
+        <button type="button" class="tab-pill" data-tab="seo">${esc(t('admin.tabSeo'))}</button>
       </div>
 
       <div id="adm-content"></div>
@@ -91,12 +92,12 @@ export async function renderAdminView(
   const drawKpis = () => {
     if (!overview) return;
     kpisEl.innerHTML = `
-      <div class="kpi-card"><span>Total Gim</span><strong>${fmtNum(overview.totalGames)}</strong></div>
-      <div class="kpi-card kpi-green"><span>Gim Tampil</span><strong>${fmtNum(overview.visibleGames)}</strong></div>
-      <div class="kpi-card kpi-amber"><span>Disembunyikan</span><strong>${fmtNum(overview.hiddenGames)}</strong></div>
-      <div class="kpi-card"><span>Total Main</span><strong>${fmtNum(overview.totalPlays)}</strong></div>
-      <div class="kpi-card"><span>Pengguna</span><strong>${fmtNum(overview.totalUsers)}</strong></div>
-      <div class="kpi-card"><span>UMKM Aktif / Impresi</span><strong>${overview.activeUmkm} / ${fmtNum(overview.totalImpressions)}</strong></div>
+      <div class="kpi-card"><span>${esc(t('admin.kpiTotalGames'))}</span><strong>${fmtNum(overview.totalGames)}</strong></div>
+      <div class="kpi-card kpi-green"><span>${esc(t('admin.kpiVisible'))}</span><strong>${fmtNum(overview.visibleGames)}</strong></div>
+      <div class="kpi-card kpi-amber"><span>${esc(t('admin.kpiHidden'))}</span><strong>${fmtNum(overview.hiddenGames)}</strong></div>
+      <div class="kpi-card"><span>${esc(t('admin.kpiPlays'))}</span><strong>${fmtNum(overview.totalPlays)}</strong></div>
+      <div class="kpi-card"><span>${esc(t('admin.kpiUsers'))}</span><strong>${fmtNum(overview.totalUsers)}</strong></div>
+      <div class="kpi-card"><span>${esc(t('admin.kpiUmkm'))}</span><strong>${overview.activeUmkm} / ${fmtNum(overview.totalImpressions)}</strong></div>
     `;
   };
 
@@ -131,36 +132,36 @@ export async function renderAdminView(
       <div class="modal-backdrop">
         <div class="modal-card modal-lg">
           <div class="modal-head">
-            <h3>${g ? 'Edit Gim' : 'Tambah Gim Baru (Embed URL / Internal)'}</h3>
+            <h3>${esc(g ? t('admin.modalEditTitle') : t('admin.modalNewTitle'))}</h3>
             <button type="button" class="btn btn-sm btn-outline" id="gm-close">✕</button>
           </div>
           <form id="gm-form" class="form-stack">
             <div class="form-row-2">
               <label class="field">
-                <span>Judul Gim *</span>
-                <input type="text" id="gm-title" maxlength="64" required value="${esc(g?.title ?? '')}" placeholder="Contoh: Flappy Meteor" />
+                <span>${esc(t('admin.fieldTitle'))}</span>
+                <input type="text" id="gm-title" maxlength="64" required value="${esc(g?.title ?? '')}" placeholder="${esc(t('admin.fieldTitlePh'))}" />
               </label>
               <label class="field">
-                <span>Slug URL (opsional)</span>
-                <input type="text" id="gm-slug" maxlength="48" value="${esc(g?.slug ?? '')}" placeholder="otomatis dari judul" />
+                <span>${esc(t('admin.fieldSlug'))}</span>
+                <input type="text" id="gm-slug" maxlength="48" value="${esc(g?.slug ?? '')}" placeholder="${esc(t('admin.fieldSlugPh'))}" />
               </label>
             </div>
 
             <div class="form-row-2">
               <label class="field">
-                <span>Tipe Sumber</span>
+                <span>${esc(t('admin.fieldSource'))}</span>
                 <select id="gm-source">
-                  <option value="embed" ${isEmbed ? 'selected' : ''}>🌐 Embed URL (Iframe Eksternal)</option>
-                  <option value="internal" ${!isEmbed ? 'selected' : ''}>⚡ Internal (Path Lokal)</option>
+                  <option value="embed" ${isEmbed ? 'selected' : ''}>${esc(t('admin.sourceEmbedOpt'))}</option>
+                  <option value="internal" ${!isEmbed ? 'selected' : ''}>${esc(t('admin.sourceInternalOpt'))}</option>
                 </select>
               </label>
               <label class="field">
-                <span>Kategori</span>
+                <span>${esc(t('admin.fieldCategory'))}</span>
                 <select id="gm-cat">
                   ${categories
                     .map(
                       (c) =>
-                        `<option value="${esc(c.slug)}" ${c.slug === defaultCat ? 'selected' : ''}>${esc(c.icon)} ${esc(c.name)}</option>`,
+                        `<option value="${esc(c.slug)}" ${c.slug === defaultCat ? 'selected' : ''}>${esc(c.icon)} ${esc(translateCategoryName(c.slug, c.name))}</option>`,
                     )
                     .join('')}
                 </select>
@@ -168,31 +169,31 @@ export async function renderAdminView(
             </div>
 
             <label class="field">
-              <span>URL Gim * (https://... untuk embed, atau /game-xxx.html untuk lokal)</span>
-              <input type="text" id="gm-url" required value="${esc(g?.gameUrl ?? '')}" placeholder="https://contoh-gim.com/play" />
+              <span>${esc(t('admin.fieldUrl'))}</span>
+              <input type="text" id="gm-url" required value="${esc(g?.gameUrl ?? '')}" placeholder="${esc(t('admin.fieldUrlPh'))}" />
             </label>
 
             <label class="field">
-              <span>Subtitle Singkat</span>
-              <input type="text" id="gm-sub" maxlength="90" value="${esc(g?.subtitle ?? '')}" placeholder="Kalimat singkat di kartu gim" />
+              <span>${esc(t('admin.fieldSub'))}</span>
+              <input type="text" id="gm-sub" maxlength="90" value="${esc(g?.subtitle ?? '')}" placeholder="${esc(t('admin.fieldSubPh'))}" />
             </label>
 
             <label class="field">
-              <span>Deskripsi Lengkap</span>
-              <textarea id="gm-desc" rows="3" maxlength="500" placeholder="Jelaskan cara main dan keseruan gim...">${esc(g?.description ?? '')}</textarea>
+              <span>${esc(t('admin.fieldDesc'))}</span>
+              <textarea id="gm-desc" rows="3" maxlength="500" placeholder="${esc(t('admin.fieldDescPh'))}">${esc(g?.description ?? '')}</textarea>
             </label>
 
             <div class="form-row-3">
               <label class="field">
-                <span>URL Thumbnail (opsional)</span>
-                <input type="text" id="gm-thumb" value="${esc(g?.thumbnailUrl ?? '')}" placeholder="https://.../cover.webp" />
+                <span>${esc(t('admin.fieldThumb'))}</span>
+                <input type="text" id="gm-thumb" value="${esc(g?.thumbnailUrl ?? '')}" placeholder="${esc(t('admin.fieldThumbPh'))}" />
               </label>
               <label class="field">
-                <span>Badge (opsional)</span>
-                <input type="text" id="gm-badge" maxlength="24" value="${esc(g?.badge ?? '')}" placeholder="POPULER / BARU" />
+                <span>${esc(t('admin.fieldBadge'))}</span>
+                <input type="text" id="gm-badge" maxlength="24" value="${esc(g?.badge ?? '')}" placeholder="${esc(t('admin.fieldBadgePh'))}" />
               </label>
               <label class="field">
-                <span>Warna Aksen & Urutan</span>
+                <span>${esc(t('admin.fieldColorOrder'))}</span>
                 <div class="inline-pair">
                   <input type="color" id="gm-color" value="${esc(g?.accentColor ?? '#38bdf8')}" style="width:48px;padding:2px" />
                   <input type="number" id="gm-order" value="${g?.sortOrder ?? 10}" style="width:74px" />
@@ -203,18 +204,18 @@ export async function renderAdminView(
             <div class="check-group">
               <label class="check-row">
                 <input type="checkbox" id="gm-visible" ${(g ? g.isVisible : true) ? 'checked' : ''} />
-                <span>Tampilkan di halaman utama (tidak di-hide)</span>
+                <span>${esc(t('admin.fieldVisible'))}</span>
               </label>
               <label class="check-row">
                 <input type="checkbox" id="gm-featured" ${g?.isFeatured ? 'checked' : ''} />
-                <span>Jadikan Gim Unggulan (Hero)</span>
+                <span>${esc(t('admin.fieldFeatured'))}</span>
               </label>
             </div>
 
             <div id="gm-msg"></div>
             <div class="modal-actions">
-              <button type="button" class="btn btn-outline" id="gm-cancel">Batal</button>
-              <button type="submit" class="btn btn-primary">${g ? 'Simpan Perubahan' : 'Tambahkan Gim'}</button>
+              <button type="button" class="btn btn-outline" id="gm-cancel">${esc(t('admin.cancel'))}</button>
+              <button type="submit" class="btn btn-primary">${esc(g ? t('admin.saveChanges') : t('admin.addGameSubmit'))}</button>
             </div>
           </form>
         </div>
@@ -251,7 +252,7 @@ export async function renderAdminView(
         ? await api.adminUpdateGame(g.id, payload)
         : await api.adminCreateGame(payload);
       if (!res.ok) {
-        msg.innerHTML = `<div class="alert alert-error">${esc(res.error ?? 'Gagal menyimpan gim.')}</div>`;
+        msg.innerHTML = `<div class="alert alert-error">${esc(res.error ?? t('admin.saveGameErr'))}</div>`;
         return;
       }
       close();
@@ -278,30 +279,30 @@ export async function renderAdminView(
               </div>
             </div>
           </td>
-          <td>${esc(g.categoryName ?? g.categorySlug)}</td>
-          <td><span class="badge ${g.sourceType === 'internal' ? 'badge-cyan' : 'badge-amber'}">${g.sourceType === 'internal' ? 'INTERNAL' : 'WEB EMBED'}</span></td>
+          <td>${esc(translateCategoryName(g.categorySlug, g.categoryName ?? g.categorySlug))}</td>
+          <td><span class="badge ${g.sourceType === 'internal' ? 'badge-cyan' : 'badge-amber'}">${esc(g.sourceType === 'internal' ? t('admin.sourceInternal') : t('admin.sourceEmbed'))}</span></td>
           <td>
             <span class="badge ${g.isVisible ? 'badge-green' : 'badge-red'}">
-              ${g.isVisible ? 'Tampil' : 'Disembunyikan'}
+              ${esc(g.isVisible ? t('admin.statusVisible') : t('admin.statusHidden'))}
             </span>
             ${g.isFeatured ? '<span class="badge badge-gold">★</span>' : ''}
           </td>
           <td class="num">${fmtNum(g.playCount)}</td>
           <td class="actions-col">
             <div class="tbl-actions">
-              <button type="button" class="btn btn-icon ${g.isVisible ? 'btn-outline' : 'btn-icon-hidden'}" data-toggle-vis="${esc(g.id)}" data-vis="${g.isVisible ? '1' : '0'}" title="${g.isVisible ? 'Sembunyikan gim' : 'Tampilkan gim'}" aria-label="${g.isVisible ? 'Sembunyikan' : 'Tampilkan'}">
+              <button type="button" class="btn btn-icon ${g.isVisible ? 'btn-outline' : 'btn-icon-hidden'}" data-toggle-vis="${esc(g.id)}" data-vis="${g.isVisible ? '1' : '0'}" title="${esc(g.isVisible ? t('admin.actionHideTitle') : t('admin.actionShowTitle'))}" aria-label="${esc(g.isVisible ? t('admin.actionHideAria') : t('admin.actionShowAria'))}">
                 ${g.isVisible ? icons.eye : icons.eyeOff}
               </button>
-              <button type="button" class="btn btn-icon btn-outline ${g.isFeatured ? 'btn-icon-star' : ''}" data-toggle-feat="${esc(g.id)}" data-feat="${g.isFeatured ? '1' : '0'}" title="${g.isFeatured ? 'Hapus dari unggulan' : 'Jadikan unggulan'}" aria-label="Toggle unggulan">
+              <button type="button" class="btn btn-icon btn-outline ${g.isFeatured ? 'btn-icon-star' : ''}" data-toggle-feat="${esc(g.id)}" data-feat="${g.isFeatured ? '1' : '0'}" title="${esc(g.isFeatured ? t('admin.actionUnfeatTitle') : t('admin.actionFeatTitle'))}" aria-label="${esc(t('admin.actionFeatAria'))}">
                 ${g.isFeatured ? icons.star : icons.starOutline}
               </button>
-              <button type="button" class="btn btn-icon btn-outline" data-preview="${esc(g.slug)}" title="Preview gim" aria-label="Preview">
+              <button type="button" class="btn btn-icon btn-outline" data-preview="${esc(g.slug)}" title="${esc(t('admin.actionPreviewTitle'))}" aria-label="${esc(t('admin.actionPreviewAria'))}">
                 ${icons.play}
               </button>
-              <button type="button" class="btn btn-icon btn-outline" data-edit="${esc(g.id)}" title="Edit gim" aria-label="Edit">
+              <button type="button" class="btn btn-icon btn-outline" data-edit="${esc(g.id)}" title="${esc(t('admin.actionEditTitle'))}" aria-label="${esc(t('admin.actionEditAria'))}">
                 ${icons.edit}
               </button>
-              <button type="button" class="btn btn-icon btn-danger" data-del="${esc(g.id)}" data-title="${esc(g.title)}" title="Hapus gim" aria-label="Hapus">
+              <button type="button" class="btn btn-icon btn-danger" data-del="${esc(g.id)}" data-title="${esc(g.title)}" title="${esc(t('admin.actionDelTitle'))}" aria-label="${esc(t('admin.actionDelAria'))}">
                 ${icons.trash}
               </button>
             </div>
@@ -316,15 +317,15 @@ export async function renderAdminView(
           <table class="data-table data-table-games">
             <thead>
               <tr>
-                <th>Gim</th>
-                <th>Kategori</th>
-                <th>Sumber</th>
-                <th>Status</th>
-                <th class="num">Main</th>
-                <th class="actions-col">Aksi</th>
+                <th>${esc(t('admin.colGame'))}</th>
+                <th>${esc(t('admin.colCategory'))}</th>
+                <th>${esc(t('admin.colSource'))}</th>
+                <th>${esc(t('admin.colStatus'))}</th>
+                <th class="num">${esc(t('admin.colPlays'))}</th>
+                <th class="actions-col">${esc(t('admin.colActions'))}</th>
               </tr>
             </thead>
-            <tbody>${rows || '<tr><td colspan="6" style="text-align:center;padding:24px">Belum ada gim.</td></tr>'}</tbody>
+            <tbody>${rows || `<tr><td colspan="6" style="text-align:center;padding:24px">${esc(t('admin.emptyGames'))}</td></tr>`}</tbody>
           </table>
         </div>
       </div>
@@ -364,7 +365,7 @@ export async function renderAdminView(
       btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-del')!;
         const title = btn.getAttribute('data-title') ?? 'gim ini';
-        if (!window.confirm(`Hapus "${title}" secara permanen?`)) return;
+        if (!window.confirm(t('admin.confirmDelGame', { title }))) return;
         await api.adminDeleteGame(id);
         await refreshAll();
       });
@@ -376,13 +377,13 @@ export async function renderAdminView(
       .map(
         (c) => `
         <tr>
-          <td><strong>${esc(c.icon)} ${esc(c.name)}</strong></td>
+          <td><strong>${esc(c.icon)} ${esc(translateCategoryName(c.slug, c.name))}</strong></td>
           <td class="mono-dim">${esc(c.slug)}</td>
           <td class="num">${c.gameCount}</td>
           <td class="num">${c.sortOrder}</td>
           <td>
-            <button type="button" class="btn btn-xs btn-danger" data-del-cat="${esc(c.id)}" ${c.gameCount > 0 ? 'disabled title="Masih dipakai gim"' : ''}>
-              Hapus
+            <button type="button" class="btn btn-xs btn-danger" data-del-cat="${esc(c.id)}" ${c.gameCount > 0 ? `disabled title="${esc(t('admin.catInUseTitle'))}"` : ''}>
+              ${esc(t('admin.catDelete'))}
             </button>
           </td>
         </tr>`,
@@ -392,32 +393,32 @@ export async function renderAdminView(
     contentEl.innerHTML = `
       <div class="profile-grid">
         <section class="panel">
-          <h3>Tambah Kategori Baru</h3>
+          <h3>${esc(t('admin.catAddTitle'))}</h3>
           <form id="cat-form" class="form-stack">
             <label class="field">
-              <span>Nama Kategori</span>
-              <input type="text" id="cat-name" maxlength="28" required placeholder="Contoh: Puzzle" />
+              <span>${esc(t('admin.catName'))}</span>
+              <input type="text" id="cat-name" maxlength="28" required placeholder="${esc(t('admin.catNamePh'))}" />
             </label>
             <div class="form-row-2">
               <label class="field">
-                <span>Ikon Emoji</span>
+                <span>${esc(t('admin.catIcon'))}</span>
                 <input type="text" id="cat-icon" maxlength="8" value="🧩" />
               </label>
               <label class="field">
-                <span>Urutan</span>
+                <span>${esc(t('admin.catOrder'))}</span>
                 <input type="number" id="cat-order" value="${categories.length + 1}" />
               </label>
             </div>
             <div id="cat-msg"></div>
-            <button type="submit" class="btn btn-primary">+ Simpan Kategori</button>
+            <button type="submit" class="btn btn-primary">${esc(t('admin.catSaveBtn'))}</button>
           </form>
         </section>
 
         <section class="panel">
-          <h3>Daftar Kategori (${categories.length})</h3>
+          <h3>${esc(t('admin.catListTitle', { count: categories.length }))}</h3>
           <div class="table-wrap">
             <table class="data-table">
-              <thead><tr><th>Nama</th><th>Slug</th><th class="num">Gim</th><th class="num">Urutan</th><th>Aksi</th></tr></thead>
+              <thead><tr><th>${esc(t('admin.catColName'))}</th><th>${esc(t('admin.catColSlug'))}</th><th class="num">${esc(t('admin.catColGames'))}</th><th class="num">${esc(t('admin.catColOrder'))}</th><th>${esc(t('admin.colActions'))}</th></tr></thead>
               <tbody>${rows}</tbody>
             </table>
           </div>
@@ -434,7 +435,7 @@ export async function renderAdminView(
         sortOrder: Number((contentEl.querySelector('#cat-order') as HTMLInputElement).value || 10),
       });
       if (!res.ok) {
-        msg.innerHTML = `<div class="alert alert-error">${esc(res.error ?? 'Gagal menambah kategori.')}</div>`;
+        msg.innerHTML = `<div class="alert alert-error">${esc(res.error ?? t('admin.catAddErr'))}</div>`;
         return;
       }
       await refreshAll();
@@ -444,7 +445,7 @@ export async function renderAdminView(
       btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-del-cat')!;
         const res = await api.adminDeleteCategory(id);
-        if (!res.ok) window.alert(res.error ?? 'Tidak bisa menghapus kategori.');
+        if (!res.ok) window.alert(res.error ?? t('admin.catDelErr'));
         await refreshAll();
       });
     });
@@ -467,19 +468,19 @@ export async function renderAdminView(
           <td>${esc(u.category)}</td>
           <td class="num">${fmtNum(u.impressions)}</td>
           <td>
-            <span class="badge ${u.status === 'aktif' ? 'badge-green' : 'badge-red'}">${u.status === 'aktif' ? 'Aktif' : 'Nonaktif'}</span>
+            <span class="badge ${u.status === 'aktif' ? 'badge-green' : 'badge-red'}">${esc(u.status === 'aktif' ? t('admin.umkmActive') : t('admin.umkmInactive'))}</span>
           </td>
           <td>
             <div class="tbl-actions">
               <button type="button" class="btn btn-xs btn-outline" data-umkm-toggle="${esc(u.id)}" data-st="${u.status}">
-                ${u.status === 'aktif' ? 'Nonaktifkan' : 'Aktifkan'}
+                ${esc(u.status === 'aktif' ? t('admin.umkmDeactivate') : t('admin.umkmActivate'))}
               </button>
               ${
                 safeUrl(u.linkUrl)
-                  ? `<a class="btn btn-xs btn-outline" href="${esc(safeUrl(u.linkUrl))}" target="_blank" rel="noopener noreferrer">Link</a>`
+                  ? `<a class="btn btn-xs btn-outline" href="${esc(safeUrl(u.linkUrl))}" target="_blank" rel="noopener noreferrer">${esc(t('admin.umkmLink'))}</a>`
                   : ''
               }
-              <button type="button" class="btn btn-xs btn-danger" data-umkm-del="${esc(u.id)}">Hapus</button>
+              <button type="button" class="btn btn-xs btn-danger" data-umkm-del="${esc(u.id)}">${esc(t('admin.umkmDelete'))}</button>
             </div>
           </td>
         </tr>`,
@@ -490,8 +491,8 @@ export async function renderAdminView(
       <div class="panel">
         <div class="table-wrap">
           <table class="data-table">
-            <thead><tr><th>Usaha & Slogan</th><th>Kategori</th><th class="num">Impresi</th><th>Status</th><th>Aksi</th></tr></thead>
-            <tbody>${rows || '<tr><td colspan="5" style="text-align:center;padding:24px">Belum ada UMKM.</td></tr>'}</tbody>
+            <thead><tr><th>${esc(t('admin.umkmColBrand'))}</th><th>${esc(t('admin.colCategory'))}</th><th class="num">${esc(t('admin.umkmColImpr'))}</th><th>${esc(t('admin.colStatus'))}</th><th>${esc(t('admin.colActions'))}</th></tr></thead>
+            <tbody>${rows || `<tr><td colspan="5" style="text-align:center;padding:24px">${esc(t('admin.umkmEmpty'))}</td></tr>`}</tbody>
           </table>
         </div>
       </div>
@@ -508,7 +509,7 @@ export async function renderAdminView(
     contentEl.querySelectorAll('[data-umkm-del]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-umkm-del')!;
-        if (!window.confirm('Hapus iklan UMKM ini?')) return;
+        if (!window.confirm(t('admin.umkmConfirmDel'))) return;
         await api.adminDeleteUmkm(id);
         await refreshAll();
       });
@@ -529,7 +530,7 @@ export async function renderAdminView(
               </div>
             </div>
           </td>
-          <td><span class="badge ${u.role === 'admin' ? 'badge-gold' : 'badge-cyan'}">${u.role === 'admin' ? 'ADMIN' : 'PEMAIN'}</span></td>
+          <td><span class="badge ${u.role === 'admin' ? 'badge-gold' : 'badge-cyan'}">${esc(u.role === 'admin' ? t('admin.userRoleAdmin') : t('admin.userRolePlayer'))}</span></td>
           <td class="mono-dim">${esc(fmtDate(u.createdAt))}</td>
         </tr>`,
       )
@@ -539,7 +540,7 @@ export async function renderAdminView(
       <div class="panel">
         <div class="table-wrap">
           <table class="data-table">
-            <thead><tr><th>Pengguna</th><th>Role</th><th>Tanggal Daftar</th></tr></thead>
+            <thead><tr><th>${esc(t('admin.userColUser'))}</th><th>${esc(t('admin.userColRole'))}</th><th>${esc(t('admin.userColJoined'))}</th></tr></thead>
             <tbody>${rows}</tbody>
           </table>
         </div>
