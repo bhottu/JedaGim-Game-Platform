@@ -1,7 +1,8 @@
+import { mountTopBannerSlot } from '../adSlot.ts';
 import { api } from '../api.ts';
 import { t, translateBadge, translateCategoryName } from '../i18n.ts';
 import { categoryIconSvg, icons, orbitCoverArtSvg } from '../icons.ts';
-import type { CategoryItem, GameItem, UserPublic } from '../types.ts';
+import type { CategoryItem, GameItem, PublicAdsConfig, UserPublic } from '../types.ts';
 import { esc, fmtNum, safeThumb } from '../utils.ts';
 
 export interface HomeViewDeps {
@@ -36,10 +37,12 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
   let searchQuery = '';
   let categories: CategoryItem[] = [];
   let games: GameItem[] = [];
+  let adsConfig: PublicAdsConfig | null = null;
 
   container.innerHTML = `
     <div class="page-container">
       <div id="home-hero"></div>
+      <div id="home-top-banner" class="hidden"></div>
 
       <section class="catalog-toolbar">
         <div class="catalog-heading">
@@ -66,6 +69,7 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
   `;
 
   const heroEl = container.querySelector('#home-hero')!;
+  const topBannerEl = container.querySelector('#home-top-banner') as HTMLElement;
   const stripEl = container.querySelector('#category-strip')!;
   const gridEl = container.querySelector('#games-grid')!;
   const countEl = container.querySelector('#catalog-count')!;
@@ -259,11 +263,17 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
     searchDebounce = window.setTimeout(() => void refreshGames(), 200);
   });
 
-  const [catRes, gameRes] = await Promise.all([api.listCategories(), api.listGames()]);
+  const [catRes, gameRes, adsRes] = await Promise.all([
+    api.listCategories(),
+    api.listGames(),
+    api.publicAds(),
+  ]);
   if (catRes.ok) categories = catRes.categories;
   if (gameRes.ok) games = gameRes.games;
+  if (adsRes.ok) adsConfig = adsRes.ads;
 
   drawHero();
+  mountTopBannerSlot(topBannerEl, adsConfig, deps.user?.role === 'admin', deps.navigate);
   drawCategories();
   drawGrid();
 }

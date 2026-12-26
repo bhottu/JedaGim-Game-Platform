@@ -1,8 +1,10 @@
 import type {
   AdminOverview,
   AdminUmkmItem,
+  AdsSettings,
   CategoryItem,
   GameItem,
+  PublicAdsConfig,
   SeoAuditReport,
   SeoSettings,
   UserPreferences,
@@ -119,4 +121,11 @@ export const api = {
         googleTagManagerId: string;
       };
     }>('/api/seo/public'),
+  publicAds: () => requestJson<{ ads: PublicAdsConfig }>('/api/ads/public'),
+  adminGetAds: () => requestJson<{ settings: AdsSettings }>('/api/admin/ads'),
+  adminUpdateAds: (payload: Partial<AdsSettings>) =>
+    requestJson<{ settings: AdsSettings }>('/api/admin/ads', {
+      method: 'PATCH',
+      body: JSON.stringify(payload),
+    }),
 };

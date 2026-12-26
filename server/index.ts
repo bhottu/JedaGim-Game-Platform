@@ -49,6 +49,11 @@ import {
   renderPortalHtml,
   updateSeoSettings,
 } from './seoService.js';
+import {
+  getAdsSettings,
+  getPublicAdsConfig,
+  updateAdsSettings,
+} from './adsService.js';
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = dirname(__filename);
@@ -335,6 +340,35 @@ fastify.patch('/api/admin/seo', async (request, reply) => {
   const res = updateSeoSettings(body);
   if (!res.ok) return reply.code(400).send(res);
   return { ok: true, settings: res.settings, audit: computeSeoAudit() };
+});
+
+// ==================== MONETAG & BANNER ADS ====================
+fastify.get('/sw.js', async (_request, reply) => {
+  const ads = getAdsSettings();
+  if (!ads.monetagSwJs) {
+    return reply.code(404).type('text/plain; charset=utf-8').send('Not Found');
+  }
+  return reply
+    .header('Cache-Control', 'no-cache')
+    .type('application/javascript; charset=utf-8')
+    .send(ads.monetagSwJs);
+});
+
+fastify.get('/api/ads/public', async () => {
+  return { ok: true, ads: getPublicAdsConfig() };
+});
+
+fastify.get('/api/admin/ads', async (request, reply) => {
+  if (!requireAdmin(request, reply)) return;
+  return { ok: true, settings: getAdsSettings() };
+});
+
+fastify.patch('/api/admin/ads', async (request, reply) => {
+  if (!requireAdmin(request, reply)) return;
+  const body = (request.body ?? {}) as Record<string, unknown>;
+  const res = updateAdsSettings(body);
+  if (!res.ok) return reply.code(400).send(res);
+  return { ok: true, settings: res.settings };
 });
 
 // ==================== STATIC & SPA FALLBACK ====================

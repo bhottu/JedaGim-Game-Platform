@@ -1,6 +1,7 @@
 import { existsSync, readFileSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { db } from './db.js';
+import { getAdsSettings } from './adsService.js';
 import { getGameBySlug } from './gameService.js';
 
 export interface SeoSettings {
@@ -508,6 +509,7 @@ function readBaseIndexHtml(distDir: string): string {
 export function renderPortalHtml(distDir: string, rawPathname: string): string {
   const pathname = (rawPathname.split('?')[0] || '/').replace(/\/+$/, '') || '/';
   const settings = getSeoSettings();
+  const ads = getAdsSettings();
   let html = readBaseIndexHtml(distDir);
 
   const isPrivate =
@@ -616,6 +618,9 @@ export function renderPortalHtml(distDir: string, rawPathname: string): string {
     settings.googleSiteVerification
       ? `<meta name="google-site-verification" content="${escapeHtml(settings.googleSiteVerification)}" />`
       : '',
+    ads.monetagVerificationMeta
+      ? `<meta name="monetag" content="${escapeHtml(ads.monetagVerificationMeta)}" />`
+      : '',
     jsonLd ? `<script type="application/ld+json">${safeJsonLd(jsonLd)}</script>` : '',
   ];
 
@@ -646,6 +651,16 @@ export function renderPortalHtml(distDir: string, rawPathname: string): string {
     html = html.replace(
       '<body>',
       `<body>\n    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=${gtm}" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>`,
+    );
+  }
+
+  // Inject Monetag non-popup banner script (In-Page Push) ONLY on public pages
+  const allowMonetagOnPath =
+    !isPrivate && (pathname === '/' || (pathname.startsWith('/play/') && ads.showOnPlayPage));
+  if (ads.monetagEnabled && ads.monetagBannerScript && allowMonetagOnPath) {
+    html = html.replace(
+      '</body>',
+      `    <!-- Monetag Banner Script -->\n    ${ads.monetagBannerScript}\n  </body>`,
     );
   }
 

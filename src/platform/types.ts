@@ -115,3 +115,29 @@ export interface SeoAuditReport {
   gamesMissingThumb: SeoGameIssue[];
   checklist: SeoChecklistItem[];
 }
+
+export interface AdsSettings {
+  monetagEnabled: boolean;
+  monetagVerificationMeta: string;
+  monetagBannerScript: string;
+  monetagSwJs: string;
+  topBannerEnabled: boolean;
+  topBannerHtml: string;
+  topBannerImageUrl: string;
+  topBannerLinkUrl: string;
+  topBannerTitle: string;
+  topBannerCta: string;
+  showOnPlayPage: boolean;
+}
+
+export interface PublicAdsConfig {
+  monetagEnabled: boolean;
+  hasMonetagScript: boolean;
+  topBannerEnabled: boolean;
+  topBannerHtml: string;
+  topBannerImageUrl: string;
+  topBannerLinkUrl: string;
+  topBannerTitle: string;
+  topBannerCta: string;
+  showOnPlayPage: boolean;
+}

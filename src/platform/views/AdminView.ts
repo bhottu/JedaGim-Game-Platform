@@ -9,9 +9,10 @@ import type {
   UserPublic,
 } from '../types.ts';
 import { esc, fmtDate, fmtNum, getInitials, safeThumb, safeUrl } from '../utils.ts';
+import { renderAdsAdminPanel } from './AdsAdminView.ts';
 import { renderSeoPanel } from './SeoView.ts';
 
-type AdminTab = 'games' | 'categories' | 'umkm' | 'users' | 'seo';
+type AdminTab = 'games' | 'categories' | 'umkm' | 'users' | 'ads' | 'seo';
 
 export async function renderAdminView(
   container: HTMLElement,
@@ -41,7 +42,13 @@ export async function renderAdminView(
     return;
   }
 
-  let activeTab: AdminTab = 'games';
+  const qpTab = new URLSearchParams(window.location.search).get('tab');
+  let activeTab: AdminTab =
+    qpTab === 'ads' || qpTab === 'monetag'
+      ? 'ads'
+      : qpTab === 'categories' || qpTab === 'umkm' || qpTab === 'users' || qpTab === 'seo'
+        ? qpTab
+        : 'games';
   let overview: AdminOverview | null = null;
   let games: GameItem[] = [];
   let categories: CategoryItem[] = [];
@@ -66,11 +73,12 @@ export async function renderAdminView(
       <div class="kpi-grid" id="adm-kpis"></div>
 
       <div class="admin-tabs">
-        <button type="button" class="tab-pill active" data-tab="games">${esc(t('admin.tabGames'))}</button>
-        <button type="button" class="tab-pill" data-tab="categories">${esc(t('admin.tabCategories'))}</button>
-        <button type="button" class="tab-pill" data-tab="umkm">${esc(t('admin.tabUmkm'))}</button>
-        <button type="button" class="tab-pill" data-tab="users">${esc(t('admin.tabUsers'))}</button>
-        <button type="button" class="tab-pill" data-tab="seo">${esc(t('admin.tabSeo'))}</button>
+        <button type="button" class="tab-pill ${activeTab === 'games' ? 'active' : ''}" data-tab="games">${esc(t('admin.tabGames'))}</button>
+        <button type="button" class="tab-pill ${activeTab === 'categories' ? 'active' : ''}" data-tab="categories">${esc(t('admin.tabCategories'))}</button>
+        <button type="button" class="tab-pill ${activeTab === 'umkm' ? 'active' : ''}" data-tab="umkm">${esc(t('admin.tabUmkm'))}</button>
+        <button type="button" class="tab-pill ${activeTab === 'users' ? 'active' : ''}" data-tab="users">${esc(t('admin.tabUsers'))}</button>
+        <button type="button" class="tab-pill ${activeTab === 'ads' ? 'active' : ''}" data-tab="ads">${esc(t('admin.tabAds'))}</button>
+        <button type="button" class="tab-pill ${activeTab === 'seo' ? 'active' : ''}" data-tab="seo">${esc(t('admin.tabSeo'))}</button>
       </div>
 
       <div id="adm-content"></div>
@@ -555,6 +563,7 @@ export async function renderAdminView(
     if (activeTab === 'games') drawGamesTab();
     else if (activeTab === 'categories') drawCategoriesTab();
     else if (activeTab === 'umkm') drawUmkmTab();
+    else if (activeTab === 'ads') void renderAdsAdminPanel(contentEl as HTMLElement);
     else if (activeTab === 'seo') void renderSeoPanel(contentEl as HTMLElement, navigate);
     else drawUsersTab();
   };

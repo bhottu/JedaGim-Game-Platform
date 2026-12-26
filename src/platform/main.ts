@@ -104,7 +104,7 @@ function renderNavbar() {
 function navigate(path: string, replace = false) {
   if (replace) {
     window.history.replaceState({}, '', path);
-  } else if (window.location.pathname !== path) {
+  } else if (window.location.pathname + window.location.search !== path) {
     window.history.pushState({}, '', path);
   }
   void renderRoute();
