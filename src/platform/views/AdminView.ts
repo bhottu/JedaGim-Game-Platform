@@ -1,4 +1,5 @@
 import { api } from '../api.ts';
+import { icons } from '../icons.ts';
 import type {
   AdminOverview,
   AdminUmkmItem,
@@ -269,11 +270,11 @@ export async function renderAdminView(
               ${
                 thumb
                   ? `<img class="tbl-thumb" src="${esc(thumb)}" alt="" />`
-                  : `<div class="tbl-thumb-fallback" style="background:${esc(g.accentColor)}33;border-color:${esc(g.accentColor)}">${esc(g.categoryIcon ?? '🎮')}</div>`
+                  : `<div class="tbl-thumb-fallback" style="background:${esc(g.accentColor)}33;border-color:${esc(g.accentColor)}">${icons.gamepad}</div>`
               }
-              <div>
-                <strong>${esc(g.title)}</strong>
-                <div class="muted-small mono-dim">/play/${esc(g.slug)} · ${esc(g.gameUrl)}</div>
+              <div class="tbl-game-meta">
+                <strong class="tbl-game-title" title="${esc(g.title)}">${esc(g.title)}</strong>
+                <div class="muted-small mono-dim tbl-game-url" title="/play/${esc(g.slug)} · ${esc(g.gameUrl)}">/play/${esc(g.slug)} · ${esc(g.gameUrl)}</div>
               </div>
             </div>
           </td>
@@ -286,17 +287,23 @@ export async function renderAdminView(
             ${g.isFeatured ? '<span class="badge badge-gold">★</span>' : ''}
           </td>
           <td class="num">${fmtNum(g.playCount)}</td>
-          <td>
+          <td class="actions-col">
             <div class="tbl-actions">
-              <button type="button" class="btn btn-xs ${g.isVisible ? 'btn-outline' : 'btn-primary'}" data-toggle-vis="${esc(g.id)}" data-vis="${g.isVisible ? '1' : '0'}">
-                ${g.isVisible ? 'Sembunyikan' : 'Tampilkan'}
+              <button type="button" class="btn btn-icon ${g.isVisible ? 'btn-outline' : 'btn-icon-hidden'}" data-toggle-vis="${esc(g.id)}" data-vis="${g.isVisible ? '1' : '0'}" title="${g.isVisible ? 'Sembunyikan gim' : 'Tampilkan gim'}" aria-label="${g.isVisible ? 'Sembunyikan' : 'Tampilkan'}">
+                ${g.isVisible ? icons.eye : icons.eyeOff}
               </button>
-              <button type="button" class="btn btn-xs btn-outline" data-toggle-feat="${esc(g.id)}" data-feat="${g.isFeatured ? '1' : '0'}" title="Toggle unggulan">
-                ${g.isFeatured ? '★' : '☆'}
+              <button type="button" class="btn btn-icon btn-outline ${g.isFeatured ? 'btn-icon-star' : ''}" data-toggle-feat="${esc(g.id)}" data-feat="${g.isFeatured ? '1' : '0'}" title="${g.isFeatured ? 'Hapus dari unggulan' : 'Jadikan unggulan'}" aria-label="Toggle unggulan">
+                ${g.isFeatured ? icons.star : icons.starOutline}
               </button>
-              <button type="button" class="btn btn-xs btn-outline" data-preview="${esc(g.slug)}">Preview</button>
-              <button type="button" class="btn btn-xs btn-outline" data-edit="${esc(g.id)}">Edit</button>
-              <button type="button" class="btn btn-xs btn-danger" data-del="${esc(g.id)}" data-title="${esc(g.title)}">Hapus</button>
+              <button type="button" class="btn btn-icon btn-outline" data-preview="${esc(g.slug)}" title="Preview gim" aria-label="Preview">
+                ${icons.play}
+              </button>
+              <button type="button" class="btn btn-icon btn-outline" data-edit="${esc(g.id)}" title="Edit gim" aria-label="Edit">
+                ${icons.edit}
+              </button>
+              <button type="button" class="btn btn-icon btn-danger" data-del="${esc(g.id)}" data-title="${esc(g.title)}" title="Hapus gim" aria-label="Hapus">
+                ${icons.trash}
+              </button>
             </div>
           </td>
         </tr>`;
@@ -306,7 +313,7 @@ export async function renderAdminView(
     contentEl.innerHTML = `
       <div class="panel">
         <div class="table-wrap">
-          <table class="data-table">
+          <table class="data-table data-table-games">
             <thead>
               <tr>
                 <th>Gim</th>
@@ -314,7 +321,7 @@ export async function renderAdminView(
                 <th>Sumber</th>
                 <th>Status</th>
                 <th class="num">Main</th>
-                <th>Aksi</th>
+                <th class="actions-col">Aksi</th>
               </tr>
             </thead>
             <tbody>${rows || '<tr><td colspan="6" style="text-align:center;padding:24px">Belum ada gim.</td></tr>'}</tbody>

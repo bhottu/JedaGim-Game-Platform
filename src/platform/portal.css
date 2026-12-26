@@ -1106,6 +1106,16 @@ svg {
   font-family: var(--font-mono);
 }
 
+.data-table .actions-col {
+  text-align: right;
+  white-space: nowrap;
+  width: 1%;
+}
+
+.data-table-games td {
+  white-space: nowrap;
+}
+
 .row-hidden {
   opacity: 0.58;
 }
@@ -1114,6 +1124,28 @@ svg {
   display: flex;
   align-items: center;
   gap: 10px;
+  min-width: 0;
+}
+
+.tbl-game-meta {
+  min-width: 0;
+  max-width: 340px;
+  overflow: hidden;
+}
+
+.tbl-game-title {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.tbl-game-url {
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  max-width: 100%;
 }
 
 .tbl-thumb,
@@ -1133,9 +1165,37 @@ svg {
 }
 
 .tbl-actions {
-  display: flex;
+  display: inline-flex;
+  align-items: center;
   gap: 5px;
-  flex-wrap: wrap;
+  flex-wrap: nowrap;
+  justify-content: flex-end;
+}
+
+.btn-icon {
+  width: 30px;
+  height: 30px;
+  padding: 0;
+  border-radius: 7px;
+  flex-shrink: 0;
+}
+
+.btn-icon svg {
+  width: 14px;
+  height: 14px;
+  display: block;
+}
+
+.btn-icon-star {
+  color: #fbbf24;
+  border-color: rgba(245, 158, 11, 0.5);
+  background: rgba(245, 158, 11, 0.12);
+}
+
+.btn-icon-hidden {
+  background: var(--cyan);
+  border-color: var(--cyan);
+  color: #ffffff;
 }
 
 .umkm-dot {
