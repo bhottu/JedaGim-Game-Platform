@@ -43,6 +43,7 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
   let totalGames = 0;
   let hasMore = false;
   let isLoadingMore = false;
+  let loadFailed = false;
   let requestSeq = 0;
   let adsConfig: PublicAdsConfig | null = null;
 
@@ -166,23 +167,71 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
     });
   };
 
+  const updateCountLabel = () => {
+    countEl.textContent =
+      games.length < totalGames
+        ? t('home.countShowing', { shown: fmtNum(games.length), total: fmtNum(totalGames) })
+        : t('home.countLabel', { count: fmtNum(totalGames) });
+  };
+
+  const renderGameCardHtml = (g: GameItem): string => `
+    <article class="game-card" data-play="${esc(g.slug)}" role="button" tabindex="0" aria-label="${esc(t('home.cardAria', { title: g.title }))}">
+      <div class="game-cover">
+        ${renderCardVisual(g)}
+        ${
+          g.badge || g.isFeatured
+            ? `<div class="game-cover-top">
+                ${g.badge ? `<span class="badge ${getBadgeTone(g.badge)}">${esc(translateBadge(g.badge))}</span>` : '<span></span>'}
+                ${g.isFeatured ? `<span class="badge badge-gold" title="${esc(t('home.featuredTooltip'))}">${icons.star}</span>` : ''}
+              </div>`
+            : ''
+        }
+        <span class="game-play-hover" aria-hidden="true">${icons.play}</span>
+      </div>
+      <div class="game-body">
+        <h3 class="game-title">${esc(g.title)}</h3>
+        <div class="game-cat-row">
+          <span>${esc(translateCategoryName(g.categorySlug, g.categoryName ?? g.categorySlug))}</span>
+          <span class="mono-dim">${esc(t('home.playsCount', { count: fmtNum(g.playCount) }))}</span>
+        </div>
+      </div>
+    </article>`;
+
+  const bindGameCard = (el: Element) => {
+    const go = () => {
+      const slug = el.getAttribute('data-play');
+      if (slug) deps.navigate(`/play/${slug}`);
+    };
+    el.addEventListener('click', go);
+    el.addEventListener('keydown', (ev) => {
+      const key = (ev as KeyboardEvent).key;
+      if (key === 'Enter' || key === ' ') {
+        ev.preventDefault();
+        go();
+      }
+    });
+  };
+
   const drawLoadMore = () => {
     if (games.length === 0) {
       loadMoreEl.innerHTML = '';
       return;
     }
-    if (hasMore) {
-      const remaining = Math.max(0, totalGames - games.length);
-      const nextBatch = Math.min(PAGE_SIZE, remaining);
+    if (loadFailed) {
+      loadMoreEl.innerHTML = `<span class="load-more-note">${esc(t('home.loadError'))}</span>`;
+      return;
+    }
+    if (isLoadingMore) {
       loadMoreEl.innerHTML = `
-        <button type="button" class="btn btn-outline btn-lg" id="btn-load-more" ${isLoadingMore ? 'disabled' : ''}>
-          ${esc(isLoadingMore ? t('home.loadingMore') : t('home.loadMore', { count: nextBatch }))}
-        </button>
-        <span class="load-more-note">${esc(t('home.countShowing', { shown: fmtNum(games.length), total: fmtNum(totalGames) }))}</span>
+        <div class="scroll-loader" aria-live="polite">
+          <span class="scroll-spinner" aria-hidden="true"></span>
+          <span>${esc(t('home.loadingMore'))}</span>
+        </div>
       `;
-      loadMoreEl.querySelector('#btn-load-more')?.addEventListener('click', () => {
-        void loadMoreGames();
-      });
+      return;
+    }
+    if (hasMore) {
+      loadMoreEl.innerHTML = `<span class="load-more-note">${esc(t('home.countShowing', { shown: fmtNum(games.length), total: fmtNum(totalGames) }))}</span>`;
       return;
     }
     if (totalGames > PAGE_SIZE) {
@@ -193,10 +242,7 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
   };
 
   const drawGrid = () => {
-    countEl.textContent =
-      games.length < totalGames
-        ? t('home.countShowing', { shown: fmtNum(games.length), total: fmtNum(totalGames) })
-        : t('home.countLabel', { count: fmtNum(totalGames) });
+    updateCountLabel();
     if (games.length === 0) {
       gridEl.innerHTML = `
         <div class="empty-card" style="grid-column:1/-1">
@@ -216,32 +262,7 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
       return;
     }
 
-    const cards = games
-      .map(
-        (g) => `
-        <article class="game-card" data-play="${esc(g.slug)}" role="button" tabindex="0" aria-label="${esc(t('home.cardAria', { title: g.title }))}">
-          <div class="game-cover">
-            ${renderCardVisual(g)}
-            ${
-              g.badge || g.isFeatured
-                ? `<div class="game-cover-top">
-                    ${g.badge ? `<span class="badge ${getBadgeTone(g.badge)}">${esc(translateBadge(g.badge))}</span>` : '<span></span>'}
-                    ${g.isFeatured ? `<span class="badge badge-gold" title="${esc(t('home.featuredTooltip'))}">${icons.star}</span>` : ''}
-                  </div>`
-                : ''
-            }
-            <span class="game-play-hover" aria-hidden="true">${icons.play}</span>
-          </div>
-          <div class="game-body">
-            <h3 class="game-title">${esc(g.title)}</h3>
-            <div class="game-cat-row">
-              <span>${esc(translateCategoryName(g.categorySlug, g.categoryName ?? g.categorySlug))}</span>
-              <span class="mono-dim">${esc(t('home.playsCount', { count: fmtNum(g.playCount) }))}</span>
-            </div>
-          </div>
-        </article>`,
-      )
-      .join('');
+    const cards = games.map(renderGameCardHtml).join('');
 
     const comingSoonCard =
       activeCategory === 'semua' && !searchQuery && games.length <= 2
@@ -262,21 +283,7 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
         : '';
 
     gridEl.innerHTML = cards + comingSoonCard;
-
-    gridEl.querySelectorAll('.game-card[data-play]').forEach((el) => {
-      const go = () => {
-        const slug = el.getAttribute('data-play');
-        if (slug) deps.navigate(`/play/${slug}`);
-      };
-      el.addEventListener('click', go);
-      el.addEventListener('keydown', (ev) => {
-        const key = (ev as KeyboardEvent).key;
-        if (key === 'Enter' || key === ' ') {
-          ev.preventDefault();
-          go();
-        }
-      });
-    });
+    gridEl.querySelectorAll('.game-card[data-play]').forEach(bindGameCard);
     gridEl.querySelector('#soon-admin-btn')?.addEventListener('click', (e) => {
       e.stopPropagation();
       deps.navigate('/admin');
@@ -284,9 +291,18 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
     drawLoadMore();
   };
 
+  const appendGameCards = (newItems: GameItem[]) => {
+    if (newItems.length === 0) return;
+    const tpl = document.createElement('template');
+    tpl.innerHTML = newItems.map(renderGameCardHtml).join('');
+    tpl.content.querySelectorAll('.game-card[data-play]').forEach(bindGameCard);
+    gridEl.appendChild(tpl.content);
+  };
+
   const refreshGames = async () => {
     const seq = ++requestSeq;
     isLoadingMore = false;
+    loadFailed = false;
     const res = await api.listGames({
       category: activeCategory,
       q: searchQuery,
@@ -303,6 +319,7 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
         drawHero();
       }
       drawGrid();
+      maybeAutoloadNext();
     } else {
       gridEl.innerHTML = `<div class="empty-card" style="grid-column:1/-1"><p>${esc(t('home.loadError'))}</p></div>`;
       loadMoreEl.innerHTML = '';
@@ -310,7 +327,7 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
   };
 
   const loadMoreGames = async () => {
-    if (isLoadingMore || !hasMore) return;
+    if (isLoadingMore || !hasMore || loadFailed) return;
     const seq = ++requestSeq;
     isLoadingMore = true;
     drawLoadMore();
@@ -326,17 +343,54 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
 
     if (res.ok) {
       const seen = new Set(games.map((g) => g.id));
+      const added: GameItem[] = [];
       for (const item of res.games) {
         if (!seen.has(item.id)) {
           games.push(item);
+          added.push(item);
           seen.add(item.id);
         }
       }
       totalGames = res.total ?? games.length;
       hasMore = Boolean(res.hasMore) && res.games.length > 0;
+      appendGameCards(added);
+      updateCountLabel();
+      drawLoadMore();
+      maybeAutoloadNext();
+    } else {
+      loadFailed = true;
+      drawLoadMore();
     }
-    drawGrid();
   };
+
+  let scrollObserver: IntersectionObserver | null = null;
+  const maybeAutoloadNext = () => {
+    if (!hasMore || isLoadingMore || loadFailed) return;
+    if (!loadMoreEl.isConnected) {
+      scrollObserver?.disconnect();
+      return;
+    }
+    const rect = loadMoreEl.getBoundingClientRect();
+    if (rect.top <= window.innerHeight + 420) {
+      void loadMoreGames();
+    }
+  };
+
+  if (typeof IntersectionObserver !== 'undefined') {
+    scrollObserver = new IntersectionObserver(
+      (entries) => {
+        if (!loadMoreEl.isConnected) {
+          scrollObserver?.disconnect();
+          return;
+        }
+        if (entries.some((entry) => entry.isIntersecting)) {
+          void loadMoreGames();
+        }
+      },
+      { rootMargin: '420px 0px', threshold: 0 },
+    );
+    scrollObserver.observe(loadMoreEl);
+  }
 
   let searchDebounce: number | null = null;
   searchEl.addEventListener('input', () => {
@@ -363,4 +417,5 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
   mountTopBannerSlot(topBannerEl, adsConfig, deps.user?.role === 'admin', deps.navigate);
   drawCategories();
   drawGrid();
+  maybeAutoloadNext();
 }

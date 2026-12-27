@@ -1794,8 +1794,34 @@ svg {
   display: flex;
   flex-direction: column;
   align-items: center;
+  justify-content: center;
   gap: 8px;
+  min-height: 36px;
   margin-top: 24px;
+}
+
+.scroll-loader {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  color: var(--muted);
+}
+
+.scroll-spinner {
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  border: 2px solid var(--border-hi);
+  border-top-color: var(--cyan);
+  animation: jedagim-spin 0.7s linear infinite;
+}
+
+@keyframes jedagim-spin {
+  to {
+    transform: rotate(360deg);
+  }
 }
 
 .load-more-note {
