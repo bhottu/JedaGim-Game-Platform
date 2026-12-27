@@ -242,6 +242,7 @@ export function updateSeoSettings(input: Partial<Record<keyof SeoSettings, unkno
      ON CONFLICT(key) DO UPDATE SET value = excluded.value, updated_at = excluded.updated_at`,
   ).run(SETTINGS_KEY, JSON.stringify(next), Date.now());
 
+  invalidateSitemapCache();
   return { ok: true as const, settings: next };
 }
 
@@ -453,7 +454,21 @@ export function buildRobotsTxt(): string {
   ].join('\n');
 }
 
+const SITEMAP_CACHE_TTL_MS = 5 * 60_000;
+let cachedSitemapXml = '';
+let cachedSitemapAt = 0;
+
+export function invalidateSitemapCache() {
+  cachedSitemapXml = '';
+  cachedSitemapAt = 0;
+}
+
 export function buildSitemapXml(): string {
+  const now = Date.now();
+  if (cachedSitemapXml && now - cachedSitemapAt < SITEMAP_CACHE_TTL_MS) {
+    return cachedSitemapXml;
+  }
+
   const settings = getSeoSettings();
   const rows = db
     .prepare(
@@ -471,7 +486,7 @@ export function buildSitemapXml(): string {
 
   for (const r of rows) {
     const slug = String(r.slug);
-    const updatedMs = Number(r.updated_at ?? Date.now());
+    const updatedMs = Number(r.updated_at ?? now);
     const lastmod = Number.isFinite(updatedMs) && updatedMs > 0
       ? new Date(updatedMs).toISOString().slice(0, 10)
       : today;
@@ -480,13 +495,17 @@ export function buildSitemapXml(): string {
     );
   }
 
-  return [
+  const xml = [
     '<?xml version="1.0" encoding="UTF-8"?>',
     '<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">',
     ...urls,
     '</urlset>',
     '',
   ].join('\n');
+
+  cachedSitemapXml = xml;
+  cachedSitemapAt = now;
+  return xml;
 }
 
 let cachedHtmlPath = '';

@@ -182,9 +182,22 @@ export function deleteCategory(id: string) {
   return { ok: true as const };
 }
 
-export function listPublicGames(opts: { category?: string; q?: string } = {}): GameRecord[] {
+export interface PaginatedGamesResult {
+  games: GameRecord[];
+  total: number;
+  limit: number;
+  offset: number;
+  hasMore: boolean;
+}
+
+export function listPublicGames(opts: {
+  category?: string;
+  q?: string;
+  limit?: number;
+  offset?: number;
+} = {}): PaginatedGamesResult {
   const clauses = ['g.is_visible = 1'];
-  const params: string[] = [];
+  const params: Array<string | number> = [];
 
   if (opts.category && opts.category !== 'semua') {
     clauses.push('g.category_slug = ?');
@@ -199,28 +212,103 @@ export function listPublicGames(opts: { category?: string; q?: string } = {}): G
     params.push(like, like, like);
   }
 
+  const rawLimit = Number(opts.limit);
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(60, Math.round(rawLimit)) : 30;
+  const rawOffset = Number(opts.offset);
+  const offset = Number.isFinite(rawOffset) && rawOffset >= 0 ? Math.round(rawOffset) : 0;
+
+  const whereSql = clauses.join(' AND ');
+  const countRow = db
+    .prepare(`SELECT COUNT(*) AS cnt FROM games g WHERE ${whereSql}`)
+    .get(...params);
+  const total = Number(countRow?.cnt ?? 0);
+
   const rows = db
     .prepare(
       `SELECT g.*, c.name AS category_name, c.icon AS category_icon
        FROM games g
        LEFT JOIN categories c ON c.slug = g.category_slug
-       WHERE ${clauses.join(' AND ')}
-       ORDER BY g.is_featured DESC, g.sort_order ASC, g.created_at DESC`,
+       WHERE ${whereSql}
+       ORDER BY g.is_featured DESC, g.sort_order ASC, g.created_at DESC
+       LIMIT ? OFFSET ?`,
     )
-    .all(...params);
-  return rows.map(mapGame);
+    .all(...params, limit, offset);
+
+  const games = rows.map((row) => {
+    const mapped = mapGame(row);
+    if (mapped.description.length > 180) {
+      mapped.description = mapped.description.slice(0, 180).trimEnd() + '…';
+    }
+    return mapped;
+  });
+
+  return {
+    games,
+    total,
+    limit,
+    offset,
+    hasMore: offset + games.length < total,
+  };
 }
 
-export function listAdminGames(): GameRecord[] {
+export function listAdminGames(opts: {
+  category?: string;
+  status?: 'all' | 'visible' | 'hidden';
+  q?: string;
+  limit?: number;
+  offset?: number;
+} = {}): PaginatedGamesResult {
+  const clauses: string[] = [];
+  const params: Array<string | number> = [];
+
+  if (opts.category && opts.category !== 'semua') {
+    clauses.push('g.category_slug = ?');
+    params.push(opts.category.trim());
+  }
+  if (opts.status === 'visible') {
+    clauses.push('g.is_visible = 1');
+  } else if (opts.status === 'hidden') {
+    clauses.push('g.is_visible = 0');
+  }
+  if (opts.q && opts.q.trim()) {
+    const bounded = opts.q.trim().toLowerCase().slice(0, 80);
+    const like = `%${escapeLike(bounded)}%`;
+    clauses.push(
+      "(lower(g.title) LIKE ? ESCAPE '\\' OR lower(g.slug) LIKE ? ESCAPE '\\' OR lower(g.game_url) LIKE ? ESCAPE '\\')",
+    );
+    params.push(like, like, like);
+  }
+
+  const rawLimit = Number(opts.limit);
+  const limit = Number.isFinite(rawLimit) && rawLimit > 0 ? Math.min(100, Math.round(rawLimit)) : 25;
+  const rawOffset = Number(opts.offset);
+  const offset = Number.isFinite(rawOffset) && rawOffset >= 0 ? Math.round(rawOffset) : 0;
+
+  const whereSql = clauses.length > 0 ? `WHERE ${clauses.join(' AND ')}` : '';
+  const countRow = db
+    .prepare(`SELECT COUNT(*) AS cnt FROM games g ${whereSql}`)
+    .get(...params);
+  const total = Number(countRow?.cnt ?? 0);
+
   const rows = db
     .prepare(
       `SELECT g.*, c.name AS category_name, c.icon AS category_icon
        FROM games g
        LEFT JOIN categories c ON c.slug = g.category_slug
-       ORDER BY g.sort_order ASC, g.created_at DESC`,
+       ${whereSql}
+       ORDER BY g.sort_order ASC, g.created_at DESC
+       LIMIT ? OFFSET ?`,
     )
-    .all();
-  return rows.map(mapGame);
+    .all(...params, limit, offset);
+
+  const games = rows.map(mapGame);
+  return {
+    games,
+    total,
+    limit,
+    offset,
+    hasMore: offset + games.length < total,
+  };
 }
 
 export function getGameBySlug(slug: string, allowHidden = false): GameRecord | null {

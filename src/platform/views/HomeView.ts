@@ -32,11 +32,18 @@ function renderCardVisual(game: GameItem): string {
   `;
 }
 
+const PAGE_SIZE = 30;
+
 export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps) {
   let activeCategory = 'semua';
   let searchQuery = '';
   let categories: CategoryItem[] = [];
   let games: GameItem[] = [];
+  let heroGame: GameItem | null = null;
+  let totalGames = 0;
+  let hasMore = false;
+  let isLoadingMore = false;
+  let requestSeq = 0;
   let adsConfig: PublicAdsConfig | null = null;
 
   container.innerHTML = `
@@ -65,6 +72,8 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
       <div class="games-grid" id="games-grid">
         <div class="skeleton-card">${esc(t('home.loadingList'))}</div>
       </div>
+
+      <div class="catalog-load-more" id="catalog-load-more"></div>
     </div>
   `;
 
@@ -72,11 +81,12 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
   const topBannerEl = container.querySelector('#home-top-banner') as HTMLElement;
   const stripEl = container.querySelector('#category-strip')!;
   const gridEl = container.querySelector('#games-grid')!;
+  const loadMoreEl = container.querySelector('#catalog-load-more')!;
   const countEl = container.querySelector('#catalog-count')!;
   const searchEl = container.querySelector('#home-search') as HTMLInputElement;
 
   const drawHero = () => {
-    const featured = games.find((g) => g.isFeatured) ?? games[0] ?? null;
+    const featured = heroGame ?? games.find((g) => g.isFeatured) ?? games[0] ?? null;
     if (!featured) {
       heroEl.innerHTML = '';
       return;
@@ -156,8 +166,37 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
     });
   };
 
+  const drawLoadMore = () => {
+    if (games.length === 0) {
+      loadMoreEl.innerHTML = '';
+      return;
+    }
+    if (hasMore) {
+      const remaining = Math.max(0, totalGames - games.length);
+      const nextBatch = Math.min(PAGE_SIZE, remaining);
+      loadMoreEl.innerHTML = `
+        <button type="button" class="btn btn-outline btn-lg" id="btn-load-more" ${isLoadingMore ? 'disabled' : ''}>
+          ${esc(isLoadingMore ? t('home.loadingMore') : t('home.loadMore', { count: nextBatch }))}
+        </button>
+        <span class="load-more-note">${esc(t('home.countShowing', { shown: fmtNum(games.length), total: fmtNum(totalGames) }))}</span>
+      `;
+      loadMoreEl.querySelector('#btn-load-more')?.addEventListener('click', () => {
+        void loadMoreGames();
+      });
+      return;
+    }
+    if (totalGames > PAGE_SIZE) {
+      loadMoreEl.innerHTML = `<span class="load-more-note">${esc(t('home.allLoaded', { total: fmtNum(totalGames) }))}</span>`;
+      return;
+    }
+    loadMoreEl.innerHTML = '';
+  };
+
   const drawGrid = () => {
-    countEl.textContent = t('home.countLabel', { count: games.length });
+    countEl.textContent =
+      games.length < totalGames
+        ? t('home.countShowing', { shown: fmtNum(games.length), total: fmtNum(totalGames) })
+        : t('home.countLabel', { count: fmtNum(totalGames) });
     if (games.length === 0) {
       gridEl.innerHTML = `
         <div class="empty-card" style="grid-column:1/-1">
@@ -173,6 +212,7 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
         drawCategories();
         void refreshGames();
       });
+      drawLoadMore();
       return;
     }
 
@@ -241,19 +281,61 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
       e.stopPropagation();
       deps.navigate('/admin');
     });
+    drawLoadMore();
   };
 
   const refreshGames = async () => {
-    const res = await api.listGames({ category: activeCategory, q: searchQuery });
+    const seq = ++requestSeq;
+    isLoadingMore = false;
+    const res = await api.listGames({
+      category: activeCategory,
+      q: searchQuery,
+      limit: PAGE_SIZE,
+      offset: 0,
+    });
+    if (seq !== requestSeq) return;
     if (res.ok) {
       games = res.games;
+      totalGames = res.total ?? res.games.length;
+      hasMore = Boolean(res.hasMore);
       if (activeCategory === 'semua' && !searchQuery) {
+        heroGame = games.find((g) => g.isFeatured) ?? games[0] ?? null;
         drawHero();
       }
       drawGrid();
     } else {
       gridEl.innerHTML = `<div class="empty-card" style="grid-column:1/-1"><p>${esc(t('home.loadError'))}</p></div>`;
+      loadMoreEl.innerHTML = '';
     }
+  };
+
+  const loadMoreGames = async () => {
+    if (isLoadingMore || !hasMore) return;
+    const seq = ++requestSeq;
+    isLoadingMore = true;
+    drawLoadMore();
+
+    const res = await api.listGames({
+      category: activeCategory,
+      q: searchQuery,
+      limit: PAGE_SIZE,
+      offset: games.length,
+    });
+    if (seq !== requestSeq) return;
+    isLoadingMore = false;
+
+    if (res.ok) {
+      const seen = new Set(games.map((g) => g.id));
+      for (const item of res.games) {
+        if (!seen.has(item.id)) {
+          games.push(item);
+          seen.add(item.id);
+        }
+      }
+      totalGames = res.total ?? games.length;
+      hasMore = Boolean(res.hasMore) && res.games.length > 0;
+    }
+    drawGrid();
   };
 
   let searchDebounce: number | null = null;
@@ -265,11 +347,16 @@ export async function renderHomeView(container: HTMLElement, deps: HomeViewDeps)
 
   const [catRes, gameRes, adsRes] = await Promise.all([
     api.listCategories(),
-    api.listGames(),
+    api.listGames({ limit: PAGE_SIZE, offset: 0 }),
     api.publicAds(),
   ]);
   if (catRes.ok) categories = catRes.categories;
-  if (gameRes.ok) games = gameRes.games;
+  if (gameRes.ok) {
+    games = gameRes.games;
+    totalGames = gameRes.total ?? gameRes.games.length;
+    hasMore = Boolean(gameRes.hasMore);
+    heroGame = games.find((g) => g.isFeatured) ?? games[0] ?? null;
+  }
   if (adsRes.ok) adsConfig = adsRes.ads;
 
   drawHero();

@@ -61,12 +61,20 @@ export const api = {
 
   // Public Portal
   listCategories: () => requestJson<{ categories: CategoryItem[] }>('/api/categories'),
-  listGames: (opts?: { category?: string; q?: string }) => {
+  listGames: (opts?: { category?: string; q?: string; limit?: number; offset?: number }) => {
     const params = new URLSearchParams();
     if (opts?.category && opts.category !== 'semua') params.set('category', opts.category);
     if (opts?.q?.trim()) params.set('q', opts.q.trim());
+    if (opts?.limit !== undefined) params.set('limit', String(opts.limit));
+    if (opts?.offset !== undefined) params.set('offset', String(opts.offset));
     const qs = params.toString();
-    return requestJson<{ games: GameItem[] }>(`/api/games${qs ? `?${qs}` : ''}`);
+    return requestJson<{
+      games: GameItem[];
+      total: number;
+      limit: number;
+      offset: number;
+      hasMore: boolean;
+    }>(`/api/games${qs ? `?${qs}` : ''}`);
   },
   getGame: (slug: string) =>
     requestJson<{ game?: GameItem }>(`/api/games/${encodeURIComponent(slug)}`),
@@ -75,8 +83,29 @@ export const api = {
 
   // Admin
   adminOverview: () => requestJson<{ overview: AdminOverview }>('/api/admin/overview'),
-  adminListGames: () =>
-    requestJson<{ games: GameItem[]; categories: CategoryItem[] }>('/api/admin/games'),
+  adminListGames: (opts?: {
+    category?: string;
+    status?: 'all' | 'visible' | 'hidden';
+    q?: string;
+    limit?: number;
+    offset?: number;
+  }) => {
+    const params = new URLSearchParams();
+    if (opts?.category && opts.category !== 'semua') params.set('category', opts.category);
+    if (opts?.status && opts.status !== 'all') params.set('status', opts.status);
+    if (opts?.q?.trim()) params.set('q', opts.q.trim());
+    if (opts?.limit !== undefined) params.set('limit', String(opts.limit));
+    if (opts?.offset !== undefined) params.set('offset', String(opts.offset));
+    const qs = params.toString();
+    return requestJson<{
+      games: GameItem[];
+      total: number;
+      limit: number;
+      offset: number;
+      hasMore: boolean;
+      categories: CategoryItem[];
+    }>(`/api/admin/games${qs ? `?${qs}` : ''}`);
+  },
   adminCreateGame: (payload: Record<string, unknown>) =>
     requestJson<{ game?: GameItem }>('/api/admin/games', {
       method: 'POST',

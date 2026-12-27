@@ -114,6 +114,7 @@ db.exec(`
   );
 
   CREATE INDEX IF NOT EXISTS idx_games_visible ON games(is_visible, is_featured DESC, sort_order ASC);
+  CREATE INDEX IF NOT EXISTS idx_games_cat_visible ON games(category_slug, is_visible, is_featured DESC, sort_order ASC);
 
   CREATE TABLE IF NOT EXISTS site_settings (
     key TEXT PRIMARY KEY,

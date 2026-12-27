@@ -46,6 +46,7 @@ import {
   buildSitemapXml,
   computeSeoAudit,
   getSeoSettings,
+  invalidateSitemapCache,
   renderPortalHtml,
   updateSeoSettings,
 } from './seoService.js';
@@ -352,10 +353,21 @@ fastify.get('/api/categories', async () => {
 });
 
 fastify.get('/api/games', async (request) => {
-  const query = (request.query ?? {}) as { category?: string; q?: string };
+  const query = (request.query ?? {}) as {
+    category?: string;
+    q?: string;
+    limit?: string;
+    offset?: string;
+  };
+  const result = listPublicGames({
+    category: query.category,
+    q: query.q,
+    limit: query.limit !== undefined ? Number(query.limit) : undefined,
+    offset: query.offset !== undefined ? Number(query.offset) : undefined,
+  });
   return {
     ok: true,
-    games: listPublicGames({ category: query.category, q: query.q }),
+    ...result,
   };
 });
 
@@ -385,9 +397,25 @@ fastify.get('/api/admin/overview', async (request, reply) => {
 
 fastify.get('/api/admin/games', async (request, reply) => {
   if (!requireAdmin(request, reply)) return;
+  const query = (request.query ?? {}) as {
+    category?: string;
+    status?: string;
+    q?: string;
+    limit?: string;
+    offset?: string;
+  };
+  const status: 'all' | 'visible' | 'hidden' =
+    query.status === 'visible' || query.status === 'hidden' ? query.status : 'all';
+  const result = listAdminGames({
+    category: query.category,
+    status,
+    q: query.q,
+    limit: query.limit !== undefined ? Number(query.limit) : undefined,
+    offset: query.offset !== undefined ? Number(query.offset) : undefined,
+  });
   return {
     ok: true,
-    games: listAdminGames(),
+    ...result,
     categories: listCategories(true),
   };
 });
@@ -398,6 +426,7 @@ fastify.post('/api/admin/games', async (request, reply) => {
   const body = (request.body ?? {}) as Record<string, unknown>;
   const res = createGame(body);
   if (!res.ok) return reply.code(400).send(res);
+  invalidateSitemapCache();
   logSecurityEvent('admin_game_created', { adminId: admin.id, gameId: res.game.id, slug: res.game.slug });
   return reply.code(201).send(res);
 });
@@ -409,6 +438,7 @@ fastify.patch('/api/admin/games/:id', async (request, reply) => {
   const body = (request.body ?? {}) as Record<string, unknown>;
   const res = updateGame(params.id, body);
   if (!res.ok) return reply.code(400).send(res);
+  invalidateSitemapCache();
   logSecurityEvent('admin_game_updated', { adminId: admin.id, gameId: params.id });
   return res;
 });
@@ -419,6 +449,7 @@ fastify.delete('/api/admin/games/:id', async (request, reply) => {
   const params = request.params as { id: string };
   const res = deleteGame(params.id);
   if (!res.ok) return reply.code(404).send(res);
+  invalidateSitemapCache();
   logSecurityEvent('admin_game_deleted', { adminId: admin.id, gameId: params.id });
   return res;
 });

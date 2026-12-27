@@ -49,8 +49,15 @@ export async function renderAdminView(
       : qpTab === 'categories' || qpTab === 'umkm' || qpTab === 'users' || qpTab === 'seo'
         ? qpTab
         : 'games';
+  const ADMIN_PAGE_SIZE = 25;
   let overview: AdminOverview | null = null;
   let games: GameItem[] = [];
+  let gamesTotal = 0;
+  let gamePage = 1;
+  let gameQuery = '';
+  let gameCategory = 'semua';
+  let gameStatus: 'all' | 'visible' | 'hidden' = 'all';
+  let gamesFetchSeq = 0;
   let categories: CategoryItem[] = [];
   let umkmItems: AdminUmkmItem[] = [];
   let users: UserPublic[] = [];
@@ -109,17 +116,59 @@ export async function renderAdminView(
     `;
   };
 
+  const fetchAdminGames = async (redrawTableOnly = false) => {
+    const seq = ++gamesFetchSeq;
+    const offset = (gamePage - 1) * ADMIN_PAGE_SIZE;
+    const gRes = await api.adminListGames({
+      category: gameCategory,
+      status: gameStatus,
+      q: gameQuery,
+      limit: ADMIN_PAGE_SIZE,
+      offset,
+    });
+    if (seq !== gamesFetchSeq) return;
+    if (gRes.ok) {
+      gamesTotal = gRes.total ?? gRes.games.length;
+      categories = gRes.categories;
+      const totalPages = Math.max(1, Math.ceil(gamesTotal / ADMIN_PAGE_SIZE));
+      if (gamePage > totalPages) {
+        gamePage = totalPages;
+        await fetchAdminGames(redrawTableOnly);
+        return;
+      }
+      games = gRes.games;
+    }
+    if (redrawTableOnly && activeTab === 'games') {
+      drawGamesTable();
+    }
+  };
+
   const refreshAll = async () => {
+    const offset = (gamePage - 1) * ADMIN_PAGE_SIZE;
+    const seq = ++gamesFetchSeq;
     const [ovRes, gRes, uRes, usrRes] = await Promise.all([
       api.adminOverview(),
-      api.adminListGames(),
+      api.adminListGames({
+        category: gameCategory,
+        status: gameStatus,
+        q: gameQuery,
+        limit: ADMIN_PAGE_SIZE,
+        offset,
+      }),
       api.adminListUmkm(),
       api.adminListUsers(),
     ]);
     if (ovRes.ok) overview = ovRes.overview;
-    if (gRes.ok) {
-      games = gRes.games;
+    if (gRes.ok && seq === gamesFetchSeq) {
+      gamesTotal = gRes.total ?? gRes.games.length;
       categories = gRes.categories;
+      const totalPages = Math.max(1, Math.ceil(gamesTotal / ADMIN_PAGE_SIZE));
+      if (gamePage > totalPages) {
+        gamePage = totalPages;
+        await fetchAdminGames(false);
+      } else {
+        games = gRes.games;
+      }
     }
     if (uRes.ok) umkmItems = uRes.items;
     if (usrRes.ok) users = usrRes.users;
@@ -268,7 +317,14 @@ export async function renderAdminView(
     });
   };
 
-  const drawGamesTab = () => {
+  const drawGamesTable = () => {
+    const tableHost = contentEl.querySelector('#adm-games-table-host');
+    if (!tableHost) return;
+
+    const totalPages = Math.max(1, Math.ceil(gamesTotal / ADMIN_PAGE_SIZE));
+    const startIdx = gamesTotal === 0 ? 0 : (gamePage - 1) * ADMIN_PAGE_SIZE + 1;
+    const endIdx = gamesTotal === 0 ? 0 : Math.min(gamesTotal, (gamePage - 1) * ADMIN_PAGE_SIZE + games.length);
+
     const rows = games
       .map((g) => {
         const thumb = safeThumb(g.thumbnailUrl);
@@ -278,7 +334,7 @@ export async function renderAdminView(
             <div class="tbl-game-cell">
               ${
                 thumb
-                  ? `<img class="tbl-thumb" src="${esc(thumb)}" alt="" />`
+                  ? `<img class="tbl-thumb" src="${esc(thumb)}" alt="" loading="lazy" />`
                   : `<div class="tbl-thumb-fallback" style="background:${esc(g.accentColor)}33;border-color:${esc(g.accentColor)}">${icons.gamepad}</div>`
               }
               <div class="tbl-game-meta">
@@ -319,27 +375,50 @@ export async function renderAdminView(
       })
       .join('');
 
-    contentEl.innerHTML = `
-      <div class="panel">
-        <div class="table-wrap">
-          <table class="data-table data-table-games">
-            <thead>
-              <tr>
-                <th>${esc(t('admin.colGame'))}</th>
-                <th>${esc(t('admin.colCategory'))}</th>
-                <th>${esc(t('admin.colSource'))}</th>
-                <th>${esc(t('admin.colStatus'))}</th>
-                <th class="num">${esc(t('admin.colPlays'))}</th>
-                <th class="actions-col">${esc(t('admin.colActions'))}</th>
-              </tr>
-            </thead>
-            <tbody>${rows || `<tr><td colspan="6" style="text-align:center;padding:24px">${esc(t('admin.emptyGames'))}</td></tr>`}</tbody>
-          </table>
+    const emptyLabel =
+      gameQuery || gameCategory !== 'semua' || gameStatus !== 'all'
+        ? t('admin.noMatchingGames')
+        : t('admin.emptyGames');
+
+    tableHost.innerHTML = `
+      <div class="table-wrap">
+        <table class="data-table data-table-games">
+          <thead>
+            <tr>
+              <th>${esc(t('admin.colGame'))}</th>
+              <th>${esc(t('admin.colCategory'))}</th>
+              <th>${esc(t('admin.colSource'))}</th>
+              <th>${esc(t('admin.colStatus'))}</th>
+              <th class="num">${esc(t('admin.colPlays'))}</th>
+              <th class="actions-col">${esc(t('admin.colActions'))}</th>
+            </tr>
+          </thead>
+          <tbody>${rows || `<tr><td colspan="6" style="text-align:center;padding:24px">${esc(emptyLabel)}</td></tr>`}</tbody>
+        </table>
+      </div>
+      <div class="table-pagination">
+        <span class="muted-small">${esc(t('admin.pageInfo', { start: fmtNum(startIdx), end: fmtNum(endIdx), total: fmtNum(gamesTotal) }))}</span>
+        <div class="pagination-controls">
+          <button type="button" class="btn btn-xs btn-outline" id="adm-pg-prev" ${gamePage <= 1 ? 'disabled' : ''}>${esc(t('admin.prevPage'))}</button>
+          <span class="pagination-page">${esc(t('admin.pageNum', { page: fmtNum(gamePage), totalPages: fmtNum(totalPages) }))}</span>
+          <button type="button" class="btn btn-xs btn-outline" id="adm-pg-next" ${gamePage >= totalPages ? 'disabled' : ''}>${esc(t('admin.nextPage'))}</button>
         </div>
       </div>
     `;
 
-    contentEl.querySelectorAll('[data-toggle-vis]').forEach((btn) => {
+    tableHost.querySelector('#adm-pg-prev')?.addEventListener('click', () => {
+      if (gamePage > 1) {
+        gamePage--;
+        void fetchAdminGames(true);
+      }
+    });
+    tableHost.querySelector('#adm-pg-next')?.addEventListener('click', () => {
+      if (gamePage < totalPages) {
+        gamePage++;
+        void fetchAdminGames(true);
+      }
+    });
+    tableHost.querySelectorAll('[data-toggle-vis]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-toggle-vis')!;
         const isVis = btn.getAttribute('data-vis') === '1';
@@ -347,7 +426,7 @@ export async function renderAdminView(
         await refreshAll();
       });
     });
-    contentEl.querySelectorAll('[data-toggle-feat]').forEach((btn) => {
+    tableHost.querySelectorAll('[data-toggle-feat]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-toggle-feat')!;
         const isFeat = btn.getAttribute('data-feat') === '1';
@@ -355,13 +434,13 @@ export async function renderAdminView(
         await refreshAll();
       });
     });
-    contentEl.querySelectorAll('[data-preview]').forEach((btn) => {
+    tableHost.querySelectorAll('[data-preview]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const slug = btn.getAttribute('data-preview')!;
         navigate(`/play/${slug}`);
       });
     });
-    contentEl.querySelectorAll('[data-edit]').forEach((btn) => {
+    tableHost.querySelectorAll('[data-edit]').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.getAttribute('data-edit')!;
         editingGame = games.find((x) => x.id === id) ?? null;
@@ -369,7 +448,7 @@ export async function renderAdminView(
         openGameModal();
       });
     });
-    contentEl.querySelectorAll('[data-del]').forEach((btn) => {
+    tableHost.querySelectorAll('[data-del]').forEach((btn) => {
       btn.addEventListener('click', async () => {
         const id = btn.getAttribute('data-del')!;
         const title = btn.getAttribute('data-title') ?? 'gim ini';
@@ -378,6 +457,70 @@ export async function renderAdminView(
         await refreshAll();
       });
     });
+  };
+
+  let adminSearchTimer: number | null = null;
+  const drawGamesTab = () => {
+    const existingToolbar = contentEl.querySelector('.admin-games-toolbar');
+    if (existingToolbar) {
+      drawGamesTable();
+      return;
+    }
+
+    contentEl.innerHTML = `
+      <div class="panel">
+        <div class="admin-games-toolbar">
+          <div class="admin-search-box">
+            <span class="search-icon">${icons.search}</span>
+            <input
+              type="search"
+              id="adm-game-search"
+              value="${esc(gameQuery)}"
+              placeholder="${esc(t('admin.searchGamesPh'))}"
+              aria-label="${esc(t('admin.searchGamesPh'))}"
+            />
+          </div>
+          <div class="admin-filter-group">
+            <select id="adm-game-cat" class="admin-filter-select" aria-label="${esc(t('admin.colCategory'))}">
+              <option value="semua" ${gameCategory === 'semua' ? 'selected' : ''}>${esc(t('admin.filterAllCats'))}</option>
+              ${categories
+                .map(
+                  (c) =>
+                    `<option value="${esc(c.slug)}" ${c.slug === gameCategory ? 'selected' : ''}>${esc(translateCategoryName(c.slug, c.name))}</option>`,
+                )
+                .join('')}
+            </select>
+            <select id="adm-game-status" class="admin-filter-select" aria-label="${esc(t('admin.colStatus'))}">
+              <option value="all" ${gameStatus === 'all' ? 'selected' : ''}>${esc(t('admin.filterAllStatus'))}</option>
+              <option value="visible" ${gameStatus === 'visible' ? 'selected' : ''}>${esc(t('admin.statusVisible'))}</option>
+              <option value="hidden" ${gameStatus === 'hidden' ? 'selected' : ''}>${esc(t('admin.statusHidden'))}</option>
+            </select>
+          </div>
+        </div>
+        <div id="adm-games-table-host"></div>
+      </div>
+    `;
+
+    const searchInput = contentEl.querySelector('#adm-game-search') as HTMLInputElement;
+    searchInput.addEventListener('input', () => {
+      gameQuery = searchInput.value.trim();
+      gamePage = 1;
+      if (adminSearchTimer !== null) window.clearTimeout(adminSearchTimer);
+      adminSearchTimer = window.setTimeout(() => void fetchAdminGames(true), 220);
+    });
+    contentEl.querySelector('#adm-game-cat')?.addEventListener('change', (e) => {
+      gameCategory = (e.target as HTMLSelectElement).value || 'semua';
+      gamePage = 1;
+      void fetchAdminGames(true);
+    });
+    contentEl.querySelector('#adm-game-status')?.addEventListener('change', (e) => {
+      const val = (e.target as HTMLSelectElement).value;
+      gameStatus = val === 'visible' || val === 'hidden' ? val : 'all';
+      gamePage = 1;
+      void fetchAdminGames(true);
+    });
+
+    drawGamesTable();
   };
 
   const drawCategoriesTab = () => {
