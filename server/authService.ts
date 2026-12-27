@@ -1,5 +1,9 @@
-import { randomBytes, scryptSync, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, scrypt, scryptSync, timingSafeEqual } from 'node:crypto';
+import { promisify } from 'node:util';
 import { db } from './db.js';
+import { safeDecodeURIComponent } from './security.js';
+
+const scryptAsync = promisify(scrypt);
 
 export type UserRole = 'admin' | 'user';
 
@@ -26,19 +30,38 @@ const SESSION_TTL_MS = 30 * 24 * 60 * 60 * 1000; // 30 hari
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 
-export function hashPassword(password: string): string {
+const DUMMY_PASSWORD_HASH = (() => {
   const salt = randomBytes(16).toString('hex');
-  const hash = scryptSync(password, salt, 64).toString('hex');
+  const hash = scryptSync('jedagim-timing-equalization-dummy', salt, 64).toString('hex');
   return `${salt}:${hash}`;
+})();
+
+function hashSessionToken(rawToken: string): string {
+  return `sha256:${createHash('sha256').update(rawToken).digest('hex')}`;
 }
 
-export function verifyPassword(password: string, stored: string): boolean {
+const sessionCleanupTimer = setInterval(() => {
+  try {
+    db.prepare(`DELETE FROM auth_sessions WHERE expires_at < ?`).run(Date.now());
+  } catch {
+    // Ignore transient DB errors during cleanup
+  }
+}, 60 * 60_000);
+sessionCleanupTimer.unref?.();
+
+export async function hashPassword(password: string): Promise<string> {
+  const salt = randomBytes(16).toString('hex');
+  const derived = (await scryptAsync(password, salt, 64)) as Buffer;
+  return `${salt}:${derived.toString('hex')}`;
+}
+
+export async function verifyPassword(password: string, stored: string): Promise<boolean> {
   const parts = stored.split(':');
   if (parts.length !== 2) return false;
   const [salt, expectedHex] = parts;
   if (!salt || !expectedHex) return false;
   try {
-    const derived = scryptSync(password, salt, 64);
+    const derived = (await scryptAsync(password, salt, 64)) as Buffer;
     const expected = Buffer.from(expectedHex, 'hex');
     if (derived.length !== expected.length) return false;
     return timingSafeEqual(derived, expected);
@@ -86,33 +109,36 @@ export function parseSessionToken(cookieHeader?: string, authHeader?: string): s
     if (idx <= 0) continue;
     const key = pair.slice(0, idx).trim();
     if (key === SESSION_COOKIE_NAME) {
-      const val = decodeURIComponent(pair.slice(idx + 1).trim());
-      if (val.length >= 16) return val;
+      const val = safeDecodeURIComponent(pair.slice(idx + 1).trim());
+      if (val && val.length >= 16) return val;
     }
   }
   return null;
 }
 
-export function buildSessionCookie(token: string, maxAgeSec: number): string {
-  return `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${Math.max(0, Math.floor(maxAgeSec))}`;
+export function buildSessionCookie(token: string, maxAgeSec: number, isSecure = false): string {
+  const secureFlag = isSecure ? '; Secure' : '';
+  return `${SESSION_COOKIE_NAME}=${encodeURIComponent(token)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=${Math.max(0, Math.floor(maxAgeSec))}${secureFlag}`;
 }
 
 export function createSession(userId: string): string {
   const token = randomBytes(32).toString('hex');
+  const tokenHash = hashSessionToken(token);
   const now = Date.now();
   db.prepare(
     `INSERT INTO auth_sessions (token, user_id, expires_at, created_at) VALUES (?, ?, ?, ?)`,
-  ).run(token, userId, now + SESSION_TTL_MS, now);
+  ).run(tokenHash, userId, now + SESSION_TTL_MS, now);
   return token;
 }
 
 export function logoutSession(token: string | null) {
   if (!token) return;
-  db.prepare(`DELETE FROM auth_sessions WHERE token = ?`).run(token);
+  db.prepare(`DELETE FROM auth_sessions WHERE token = ?`).run(hashSessionToken(token));
 }
 
 export function getUserByToken(token: string | null): PublicUser | null {
   if (!token) return null;
+  const tokenHash = hashSessionToken(token);
   const row = db
     .prepare(
       `SELECT u.id, u.email, u.display_name, u.role, u.avatar_color, u.bio, u.preferences_json, u.created_at, s.expires_at
@@ -120,16 +146,16 @@ export function getUserByToken(token: string | null): PublicUser | null {
        JOIN users u ON u.id = s.user_id
        WHERE s.token = ?`,
     )
-    .get(token);
+    .get(tokenHash);
   if (!row) return null;
   if (Number(row.expires_at) < Date.now()) {
-    db.prepare(`DELETE FROM auth_sessions WHERE token = ?`).run(token);
+    db.prepare(`DELETE FROM auth_sessions WHERE token = ?`).run(tokenHash);
     return null;
   }
   return mapUser(row);
 }
 
-export function registerUser(input: { email?: unknown; password?: unknown; displayName?: unknown }) {
+export async function registerUser(input: { email?: unknown; password?: unknown; displayName?: unknown }) {
   const email = String(input.email ?? '').trim().toLowerCase();
   const password = String(input.password ?? '');
   const displayName = String(input.displayName ?? '').trim().slice(0, 28);
@@ -146,7 +172,7 @@ export function registerUser(input: { email?: unknown; password?: unknown; displ
 
   const existing = db.prepare(`SELECT id FROM users WHERE email = ?`).get(email);
   if (existing) {
-    return { ok: false as const, error: 'Email sudah terdaftar. Silakan masuk.' };
+    return { ok: false as const, error: 'Registrasi tidak dapat diproses. Silakan coba email lain atau masuk.' };
   }
 
   const id = `usr-${randomBytes(8).toString('hex')}`;
@@ -159,11 +185,12 @@ export function registerUser(input: { email?: unknown; password?: unknown; displ
   };
   const palette = ['#38bdf8', '#2dd4bf', '#a78bfa', '#fb923c', '#f472b6', '#4ade80'];
   const avatarColor = palette[Math.floor(Math.random() * palette.length)];
+  const passwordHash = await hashPassword(password);
 
   db.prepare(
     `INSERT INTO users (id, email, password_hash, display_name, role, avatar_color, bio, preferences_json, created_at)
      VALUES (?, ?, ?, ?, 'user', ?, '', ?, ?)`,
-  ).run(id, email, hashPassword(password), displayName, avatarColor, JSON.stringify(defaultPrefs), now);
+  ).run(id, email, passwordHash, displayName, avatarColor, JSON.stringify(defaultPrefs), now);
 
   const token = createSession(id);
   const user: PublicUser = {
@@ -179,7 +206,7 @@ export function registerUser(input: { email?: unknown; password?: unknown; displ
   return { ok: true as const, token, user };
 }
 
-export function loginUser(input: { email?: unknown; password?: unknown }) {
+export async function loginUser(input: { email?: unknown; password?: unknown }) {
   const email = String(input.email ?? '').trim().toLowerCase();
   const password = String(input.password ?? '');
 
@@ -195,7 +222,9 @@ export function loginUser(input: { email?: unknown; password?: unknown }) {
     )
     .get(email);
 
-  if (!row || !verifyPassword(password, String(row.password_hash))) {
+  const targetHash = row ? String(row.password_hash) : DUMMY_PASSWORD_HASH;
+  const matched = await verifyPassword(password, targetHash);
+  if (!row || !matched) {
     return { ok: false as const, error: 'Email atau kata sandi salah.' };
   }
 
@@ -252,7 +281,7 @@ export function updateProfile(
   };
 }
 
-export function changePassword(userId: string, currentPassword: unknown, newPassword: unknown) {
+export async function changePassword(userId: string, currentPassword: unknown, newPassword: unknown) {
   const cur = String(currentPassword ?? '');
   const next = String(newPassword ?? '');
   if (next.length < 6 || next.length > 128) {
@@ -260,11 +289,15 @@ export function changePassword(userId: string, currentPassword: unknown, newPass
   }
   const row = db.prepare(`SELECT password_hash FROM users WHERE id = ?`).get(userId);
   if (!row) return { ok: false as const, error: 'Pengguna tidak ditemukan.' };
-  if (!verifyPassword(cur, String(row.password_hash))) {
+  if (!(await verifyPassword(cur, String(row.password_hash)))) {
     return { ok: false as const, error: 'Kata sandi lama tidak cocok.' };
   }
-  db.prepare(`UPDATE users SET password_hash = ? WHERE id = ?`).run(hashPassword(next), userId);
-  return { ok: true as const };
+  const nextHash = await hashPassword(next);
+  db.prepare(`UPDATE users SET password_hash = ? WHERE id = ?`).run(nextHash, userId);
+  // Revoke all existing sessions and issue a single rotated session
+  db.prepare(`DELETE FROM auth_sessions WHERE user_id = ?`).run(userId);
+  const token = createSession(userId);
+  return { ok: true as const, token };
 }
 
 export function listAllUsers(): PublicUser[] {

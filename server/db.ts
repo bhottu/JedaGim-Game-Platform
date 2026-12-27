@@ -220,10 +220,15 @@ if (Number(db.prepare('SELECT COUNT(*) AS cnt FROM games').get()?.cnt ?? 0) === 
   }
 }
 
+// Purge expired and legacy plaintext session tokens on startup
+db.prepare(`DELETE FROM auth_sessions WHERE expires_at < ? OR token NOT LIKE 'sha256:%'`).run(Date.now());
+
 if (Number(db.prepare('SELECT COUNT(*) AS cnt FROM users').get()?.cnt ?? 0) === 0) {
   const now = Date.now();
   const adminEmail = process.env.ADMIN_EMAIL?.trim() || 'admin@jedagim.id';
-  const adminPassword = process.env.ADMIN_PASSWORD || 'admin123';
+  const envPass = process.env.ADMIN_PASSWORD?.trim() ?? '';
+  const generatedRandom = envPass.length < 10;
+  const adminPassword = generatedRandom ? randomBytes(18).toString('base64url') : envPass;
   const ins = db.prepare(`
     INSERT INTO users (id, email, password_hash, display_name, role, avatar_color, bio, preferences_json, created_at)
     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -239,4 +244,9 @@ if (Number(db.prepare('SELECT COUNT(*) AS cnt FROM users').get()?.cnt ?? 0) === 
     JSON.stringify({ timeOfDay: 'night', touchMode: 'drag', quality: 'auto', sound: true }),
     now,
   );
+  if (generatedRandom) {
+    console.warn(
+      `[SECURITY] First-boot admin created (${adminEmail}) with one-time password: ${adminPassword} — change it immediately via /profil or set ADMIN_PASSWORD env (min 10 chars).`,
+    );
+  }
 }

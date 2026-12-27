@@ -2,6 +2,13 @@ import type { Server } from 'node:http';
 import { randomBytes } from 'node:crypto';
 import { WebSocketServer, WebSocket } from 'ws';
 import { sanitizeNickname } from './scoreService.js';
+import { getClientIp, isAllowedOrigin, logSecurityEvent } from './security.js';
+
+const MAX_TOTAL_CLIENTS = 200;
+const MAX_CLIENTS_PER_IP = 5;
+const MAX_WS_PAYLOAD_BYTES = 2048;
+const MAX_MSGS_PER_SEC = 20;
+const MAX_BROADCAST_HUMANS = 25;
 
 interface ClientPilot {
   id: string;
@@ -39,10 +46,41 @@ const BOTS: BotState[] = [
 ];
 
 export function attachLiveHub(server: Server) {
-  const wss = new WebSocketServer({ server, path: '/ws/live' });
+  const wss = new WebSocketServer({
+    server,
+    path: '/ws/live',
+    maxPayload: MAX_WS_PAYLOAD_BYTES,
+  });
   const clients = new Map<WebSocket, ClientPilot>();
+  const ipCounts = new Map<string, number>();
 
-  wss.on('connection', (ws) => {
+  wss.on('connection', (ws, req) => {
+    const originHeader = typeof req.headers.origin === 'string' ? req.headers.origin : undefined;
+    if (originHeader && !isAllowedOrigin(originHeader)) {
+      logSecurityEvent('ws_origin_blocked', { origin: originHeader });
+      ws.close(1008, 'Origin tidak diizinkan');
+      return;
+    }
+
+    const clientIp = getClientIp(req.socket.remoteAddress, req.headers);
+    const currentIpCount = ipCounts.get(clientIp) ?? 0;
+    if (clients.size >= MAX_TOTAL_CLIENTS || currentIpCount >= MAX_CLIENTS_PER_IP) {
+      logSecurityEvent('ws_limit_exceeded', { ip: clientIp, total: clients.size, ipCount: currentIpCount });
+      ws.close(1013, 'Server penuh');
+      return;
+    }
+
+    ipCounts.set(clientIp, currentIpCount + 1);
+    let released = false;
+    const release = () => {
+      if (released) return;
+      released = true;
+      clients.delete(ws);
+      const next = (ipCounts.get(clientIp) ?? 1) - 1;
+      if (next <= 0) ipCounts.delete(clientIp);
+      else ipCounts.set(clientIp, next);
+    };
+
     const id = `p-${randomBytes(4).toString('hex')}`;
     const pilot: ClientPilot = {
       id,
@@ -56,12 +94,24 @@ export function attachLiveHub(server: Server) {
     };
     clients.set(ws, pilot);
 
+    let msgWindowStart = Date.now();
+    let msgCount = 0;
+
     ws.send(JSON.stringify({ type: 'welcome', id }));
 
     ws.on('message', (raw) => {
+      const now = Date.now();
+      if (now - msgWindowStart > 1000) {
+        msgWindowStart = now;
+        msgCount = 0;
+      }
+      msgCount++;
+      if (msgCount > MAX_MSGS_PER_SEC) {
+        return;
+      }
       try {
         const msg = JSON.parse(String(raw)) as Record<string, unknown>;
-        pilot.lastSeen = Date.now();
+        pilot.lastSeen = now;
         if (msg.type === 'join') {
           pilot.name = sanitizeNickname(msg.name);
           pilot.unit =
@@ -86,12 +136,8 @@ export function attachLiveHub(server: Server) {
       }
     });
 
-    ws.on('close', () => {
-      clients.delete(ws);
-    });
-    ws.on('error', () => {
-      clients.delete(ws);
-    });
+    ws.on('close', release);
+    ws.on('error', release);
   });
 
   const dtSec = 0.25;
@@ -121,17 +167,22 @@ export function attachLiveHub(server: Server) {
     const activeHumans: ClientPilot[] = [];
     for (const [ws, p] of clients.entries()) {
       if (ws.readyState !== WebSocket.OPEN || now - p.lastSeen > 60_000) {
-        clients.delete(ws);
+        try {
+          ws.close();
+        } catch {
+          clients.delete(ws);
+        }
         continue;
       }
       activeHumans.push(p);
     }
 
-    const visibleBots = activeHumans.length < 8 ? BOTS.slice(0, 8 - activeHumans.length) : [];
+    const boundedHumans = activeHumans.slice(0, MAX_BROADCAST_HUMANS);
+    const visibleBots = boundedHumans.length < 8 ? BOTS.slice(0, 8 - boundedHumans.length) : [];
     const payload = JSON.stringify({
       type: 'pilots',
       onlineCount: activeHumans.length + visibleBots.length,
-      pilots: [...activeHumans, ...visibleBots].map((p) => ({
+      pilots: [...boundedHumans, ...visibleBots].map((p) => ({
         id: p.id,
         name: p.name,
         unit: p.unit,

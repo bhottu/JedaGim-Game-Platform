@@ -186,7 +186,13 @@ async function renderRoute() {
   }
 
   if (isPlay) {
-    const slug = decodeURIComponent(path.slice('/play/'.length)).replace(/\/+$/, '');
+    let rawSlug = path.slice('/play/'.length);
+    try {
+      rawSlug = decodeURIComponent(rawSlug);
+    } catch {
+      rawSlug = '';
+    }
+    const slug = rawSlug.replace(/\/+$/, '');
     await renderPlayView(mainEl, slug, currentUser, navigate);
     return;
   }

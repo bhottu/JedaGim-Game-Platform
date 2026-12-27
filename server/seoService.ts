@@ -3,6 +3,7 @@ import { join } from 'node:path';
 import { db } from './db.js';
 import { getAdsSettings } from './adsService.js';
 import { getGameBySlug } from './gameService.js';
+import { safeDecodeURIComponent } from './security.js';
 
 export interface SeoSettings {
   siteUrl: string;
@@ -506,7 +507,11 @@ function readBaseIndexHtml(distDir: string): string {
   return cachedHtmlContent;
 }
 
-export function renderPortalHtml(distDir: string, rawPathname: string): string {
+export function renderPortalHtml(
+  distDir: string,
+  rawPathname: string,
+  opts?: { isAdmin?: boolean },
+): string {
   const pathname = (rawPathname.split('?')[0] || '/').replace(/\/+$/, '') || '/';
   const settings = getSeoSettings();
   const ads = getAdsSettings();
@@ -543,8 +548,9 @@ export function renderPortalHtml(distDir: string, rawPathname: string): string {
     title = 'Profil & Pengaturan — JedaGim';
     canonical = `${settings.siteUrl}/profil`;
   } else if (pathname.startsWith('/play/')) {
-    const slug = decodeURIComponent(pathname.slice('/play/'.length)).replace(/\/+$/, '');
-    const game = getGameBySlug(slug, false);
+    const decodedSlug = safeDecodeURIComponent(pathname.slice('/play/'.length));
+    const slug = (decodedSlug ?? '').replace(/\/+$/, '');
+    const game = slug ? getGameBySlug(slug, false) : null;
     if (game) {
       title = `${game.title} — Main Gratis di JedaGim`;
       description = (game.description || game.subtitle || settings.siteDescription).slice(0, 300);
@@ -644,23 +650,27 @@ export function renderPortalHtml(distDir: string, rawPathname: string): string {
   }
 
   const injectedHead = headParts.filter(Boolean).join('\n    ');
-  html = html.replace('</head>', `    ${injectedHead}\n  </head>`);
+  html = html.replace('</head>', () => `    ${injectedHead}\n  </head>`);
 
   if (settings.googleTagManagerId && GTM_ID_RE.test(settings.googleTagManagerId)) {
     const gtm = settings.googleTagManagerId;
     html = html.replace(
       '<body>',
-      `<body>\n    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=${gtm}" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>`,
+      () =>
+        `<body>\n    <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=${gtm}" height="0" width="0" style="display:none;visibility:hidden"></iframe></noscript>`,
     );
   }
 
-  // Inject Monetag non-popup banner script (In-Page Push) ONLY on public pages
+  // Inject Monetag non-popup banner script (In-Page Push) ONLY on public pages for non-Admin viewers
   const allowMonetagOnPath =
-    !isPrivate && (pathname === '/' || (pathname.startsWith('/play/') && ads.showOnPlayPage));
+    !isPrivate &&
+    opts?.isAdmin !== true &&
+    (pathname === '/' || (pathname.startsWith('/play/') && ads.showOnPlayPage));
   if (ads.monetagEnabled && ads.monetagBannerScript && allowMonetagOnPath) {
+    const scriptBlock = ads.monetagBannerScript;
     html = html.replace(
       '</body>',
-      `    <!-- Monetag Banner Script -->\n    ${ads.monetagBannerScript}\n  </body>`,
+      () => `    <!-- Monetag Banner Script -->\n    ${scriptBlock}\n  </body>`,
     );
   }
 

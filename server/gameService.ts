@@ -36,6 +36,11 @@ export interface GameRecord {
 
 const HEX_RE = /^#[0-9a-fA-F]{6}$/;
 const DATA_IMAGE_RE = /^data:image\/(png|jpeg|jpg|webp);base64,[A-Za-z0-9+/=]+$/;
+const ALLOWED_INTERNAL_GAME_PATHS = new Set(['/game-orbit.html']);
+
+function escapeLike(raw: string): string {
+  return raw.replace(/[\\%_]/g, (ch) => `\\${ch}`);
+}
 
 export function slugify(raw: string): string {
   return raw
@@ -46,20 +51,28 @@ export function slugify(raw: string): string {
     .slice(0, 48);
 }
 
-export function validateSafeGameUrl(raw: unknown): { ok: true; url: string } | { ok: false; error: string } {
+export function validateSafeGameUrl(
+  raw: unknown,
+  sourceType: GameSourceType = 'embed',
+): { ok: true; url: string } | { ok: false; error: string } {
   const s = String(raw ?? '').trim();
   if (!s) return { ok: false, error: 'URL gim wajib diisi.' };
   if (s.length > 500) return { ok: false, error: 'URL gim terlalu panjang.' };
-  // Allow clean single-slash relative path for internal games (reject protocol-relative //)
-  if (s.startsWith('/') && !s.startsWith('//')) {
-    return { ok: true, url: s };
+  if (sourceType === 'internal') {
+    if (ALLOWED_INTERNAL_GAME_PATHS.has(s)) {
+      return { ok: true, url: s };
+    }
+    return {
+      ok: false,
+      error: 'Path gim internal tidak diizinkan (hanya /game-orbit.html).',
+    };
   }
   try {
     const parsed = new URL(s);
-    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+    if (parsed.protocol === 'https:') {
       return { ok: true, url: parsed.toString() };
     }
-    return { ok: false, error: 'URL gim harus memakai protokol http://, https://, atau path lokal /...' };
+    return { ok: false, error: 'URL gim embed wajib memakai protokol https://.' };
   } catch {
     return { ok: false, error: 'Format URL gim tidak valid (contoh: https://contoh.com/game).' };
   }
@@ -77,10 +90,10 @@ export function validateThumbnailUrl(raw: unknown): { ok: true; url: string } | 
   }
   try {
     const parsed = new URL(s);
-    if (parsed.protocol === 'https:' || parsed.protocol === 'http:') {
+    if (parsed.protocol === 'https:') {
       return { ok: true, url: parsed.toString() };
     }
-    return { ok: false, error: 'URL thumbnail tidak valid.' };
+    return { ok: false, error: 'URL thumbnail wajib memakai protokol https://.' };
   } catch {
     return { ok: false, error: 'URL thumbnail tidak valid.' };
   }
@@ -178,8 +191,11 @@ export function listPublicGames(opts: { category?: string; q?: string } = {}): G
     params.push(opts.category.trim());
   }
   if (opts.q && opts.q.trim()) {
-    const like = `%${opts.q.trim().toLowerCase()}%`;
-    clauses.push('(lower(g.title) LIKE ? OR lower(g.subtitle) LIKE ? OR lower(g.description) LIKE ?)');
+    const bounded = opts.q.trim().toLowerCase().slice(0, 80);
+    const like = `%${escapeLike(bounded)}%`;
+    clauses.push(
+      "(lower(g.title) LIKE ? ESCAPE '\\' OR lower(g.subtitle) LIKE ? ESCAPE '\\' OR lower(g.description) LIKE ? ESCAPE '\\')",
+    );
     params.push(like, like, like);
   }
 
@@ -244,7 +260,7 @@ export function createGame(input: CreateGameInput) {
   if (title.length < 2) return { ok: false as const, error: 'Judul gim minimal 2 karakter.' };
 
   const sourceType: GameSourceType = input.sourceType === 'internal' ? 'internal' : 'embed';
-  const urlCheck = validateSafeGameUrl(input.gameUrl);
+  const urlCheck = validateSafeGameUrl(input.gameUrl, sourceType);
   if (!urlCheck.ok) return urlCheck;
 
   const thumbCheck = validateThumbnailUrl(input.thumbnailUrl);
@@ -318,9 +334,16 @@ export function updateGame(id: string, input: CreateGameInput) {
     }
   }
 
+  const sourceType: GameSourceType =
+    input.sourceType !== undefined
+      ? input.sourceType === 'internal'
+        ? 'internal'
+        : 'embed'
+      : current.sourceType;
+
   let gameUrl = current.gameUrl;
-  if (input.gameUrl !== undefined) {
-    const urlCheck = validateSafeGameUrl(input.gameUrl);
+  if (input.gameUrl !== undefined || sourceType !== current.sourceType) {
+    const urlCheck = validateSafeGameUrl(input.gameUrl ?? current.gameUrl, sourceType);
     if (!urlCheck.ok) return urlCheck;
     gameUrl = urlCheck.url;
   }
@@ -340,13 +363,6 @@ export function updateGame(id: string, input: CreateGameInput) {
     }
     categorySlug = candidate;
   }
-
-  const sourceType: GameSourceType =
-    input.sourceType !== undefined
-      ? input.sourceType === 'internal'
-        ? 'internal'
-        : 'embed'
-      : current.sourceType;
   const subtitle = input.subtitle !== undefined ? String(input.subtitle).trim().slice(0, 90) : current.subtitle;
   const description = input.description !== undefined ? String(input.description).trim().slice(0, 500) : current.description;
   const accentRaw = input.accentColor !== undefined ? String(input.accentColor).trim() : current.accentColor;

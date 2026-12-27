@@ -1679,7 +1679,17 @@ svg {
   display: flex;
   align-items: center;
   justify-content: center;
-  overflow-x: auto;
+  overflow: hidden;
+}
+
+.ad-banner-frame {
+  width: 100%;
+  max-width: 728px;
+  height: 90px;
+  border: 0;
+  display: block;
+  overflow: hidden;
+  background: transparent;
 }
 
 .ad-banner-media {
@@ -1851,6 +1861,9 @@ svg {
   .ad-banner-slot {
     min-height: 58px;
     padding: 10px 10px;
+  }
+  .ad-banner-frame {
+    height: 60px;
   }
   .ad-slot-admin-empty,
   .ad-banner-link-card {

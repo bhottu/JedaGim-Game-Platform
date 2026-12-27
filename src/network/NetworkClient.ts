@@ -61,14 +61,19 @@ export class NetworkClient {
 
   public async registerUmkm(
     payload: UmkmRegisterPayload,
-  ): Promise<{ ok: boolean; ad?: UmkmAd; error?: string }> {
+  ): Promise<{ ok: boolean; pendingModeration?: boolean; ad?: UmkmAd; error?: string }> {
     try {
       const res = await fetch('/api/umkm/daftar-baru', {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify(payload),
       });
-      return (await res.json()) as { ok: boolean; ad?: UmkmAd; error?: string };
+      return (await res.json()) as {
+        ok: boolean;
+        pendingModeration?: boolean;
+        ad?: UmkmAd;
+        error?: string;
+      };
     } catch {
       return {
         ok: false,

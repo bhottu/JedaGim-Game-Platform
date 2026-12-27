@@ -2,17 +2,8 @@ import { t } from './i18n.ts';
 import type { PublicAdsConfig } from './types.ts';
 import { esc, safeThumb, safeUrl } from './utils.ts';
 
-function injectHtmlWithExecutableScripts(target: HTMLElement, html: string) {
-  target.innerHTML = html;
-  const scripts = Array.from(target.querySelectorAll('script'));
-  for (const oldScript of scripts) {
-    const fresh = document.createElement('script');
-    for (const attr of Array.from(oldScript.attributes)) {
-      fresh.setAttribute(attr.name, attr.value);
-    }
-    fresh.textContent = oldScript.textContent;
-    oldScript.replaceWith(fresh);
-  }
+function buildSandboxedAdDoc(rawHtml: string): string {
+  return `<!doctype html><html><head><meta charset="utf-8"><base target="_blank"><style>html,body{margin:0;padding:0;background:transparent;overflow:hidden;display:flex;align-items:center;justify-content:center;width:100%;height:100%;}</style></head><body>${rawHtml}</body></html>`;
 }
 
 export function mountTopBannerSlot(
@@ -34,7 +25,9 @@ export function mountTopBannerSlot(
   const cta = (ads.topBannerCta || '').trim();
 
   // 1) Custom HTML / script banner snippet (728x90 / 320x50 / responsive)
-  if (rawHtml) {
+  // Isolated inside an opaque-origin sandboxed iframe (NO allow-same-origin) so third-party
+  // scripts can never access JedaGim's DOM, storage, or authenticated Admin APIs.
+  if (rawHtml && !isAdmin) {
     host.classList.remove('hidden');
     host.innerHTML = `
       <aside class="ad-banner-wrap" aria-label="${esc(t('ads.badgeLabel'))}">
@@ -46,7 +39,16 @@ export function mountTopBannerSlot(
     `;
     const canvas = host.querySelector('#top-banner-canvas') as HTMLElement | null;
     if (canvas) {
-      injectHtmlWithExecutableScripts(canvas, rawHtml);
+      const iframe = document.createElement('iframe');
+      iframe.className = 'ad-banner-frame';
+      iframe.title = t('ads.badgeLabel');
+      iframe.setAttribute(
+        'sandbox',
+        'allow-scripts allow-popups allow-popups-to-escape-sandbox',
+      );
+      iframe.setAttribute('referrerpolicy', 'no-referrer');
+      iframe.srcdoc = buildSandboxedAdDoc(rawHtml);
+      canvas.appendChild(iframe);
     }
     return;
   }
@@ -85,7 +87,7 @@ export function mountTopBannerSlot(
     return;
   }
 
-  // 3) Empty slot: show clean setup preview ONLY to logged-in Admins
+  // 3) Empty slot (or Admin preview when custom HTML script is suppressed for safety)
   if (isAdmin) {
     host.classList.remove('hidden');
     host.innerHTML = `

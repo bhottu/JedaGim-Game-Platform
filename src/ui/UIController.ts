@@ -909,6 +909,10 @@ export class UIController {
         msgEl.innerHTML = `<div class="form-msg err">${esc(res.error ?? 'Gagal mendaftarkan UMKM.')}</div>`;
         return;
       }
+      if (res.pendingModeration) {
+        msgEl.innerHTML = `<div class="form-msg ok">Berhasil dikirim! <strong>${esc(res.ad?.name ?? payload.name)}</strong> masuk antrean moderasi Admin sebelum tayang di orbit.</div>`;
+        return;
+      }
       msgEl.innerHTML = `<div class="form-msg ok">Berhasil! <strong>${esc(res.ad?.name ?? payload.name)}</strong> sudah masuk rotasi satelit orbit.</div>`;
       const rot = await this.net.fetchUmkmRotation();
       const newList = res.ad ? [res.ad, ...rot.aktif.filter((a) => a.id !== res.ad!.id)] : rot.aktif;

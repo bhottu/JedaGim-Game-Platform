@@ -33,17 +33,16 @@ function mapRow(row: Record<string, unknown>): ServerUmkmAd {
 }
 
 export function getActiveRotation() {
-  const rows = db
+  const metaRows = db
     .prepare(
-      `SELECT id, name, headline, tagline, category, primary_color, accent_color, link_url, image_data, impressions
+      `SELECT id, name
        FROM umkm_ads
        WHERE status = 'aktif'
        ORDER BY created_at ASC, id ASC`,
     )
     .all();
 
-  const ads = rows.map(mapRow);
-  const total = ads.length;
+  const total = metaRows.length;
   const now = Date.now();
   const slot = Math.floor(now / ROTATION_INTERVAL_MS);
   const sisaMs = ROTATION_INTERVAL_MS - (now % ROTATION_INTERVAL_MS);
@@ -61,16 +60,36 @@ export function getActiveRotation() {
 
   const count = Math.min(ACTIVE_SLOTS, total);
   const startIdx = (slot * count) % total;
-  const aktif: ServerUmkmAd[] = [];
+  const activeIds: string[] = [];
   for (let i = 0; i < count; i++) {
-    aktif.push(ads[(startIdx + i) % total]);
+    activeIds.push(String(metaRows[(startIdx + i) % total].id));
+  }
+
+  const placeholders = activeIds.map(() => '?').join(', ');
+  const activeRows = db
+    .prepare(
+      `SELECT id, name, headline, tagline, category, primary_color, accent_color, link_url, image_data, impressions
+       FROM umkm_ads
+       WHERE id IN (${placeholders})`,
+    )
+    .all(...activeIds);
+
+  const byId = new Map<string, ServerUmkmAd>();
+  for (const r of activeRows) {
+    const mapped = mapRow(r);
+    byId.set(mapped.id, mapped);
+  }
+  const aktif: ServerUmkmAd[] = [];
+  for (const id of activeIds) {
+    const item = byId.get(id);
+    if (item) aktif.push(item);
   }
 
   const nextStart = ((slot + 1) * count) % total;
   const berikut: Array<{ id: string; name: string }> = [];
   for (let i = 0; i < Math.min(4, total); i++) {
-    const nextAd = ads[(nextStart + i) % total];
-    berikut.push({ id: nextAd.id, name: nextAd.name });
+    const nextMeta = metaRows[(nextStart + i) % total];
+    berikut.push({ id: String(nextMeta.id), name: String(nextMeta.name) });
   }
 
   return {
@@ -173,17 +192,29 @@ export function registerUmkm(input: RegisterUmkmInput) {
     imageData = rawImage;
   }
 
+  const pendingCount = Number(
+    db.prepare(`SELECT COUNT(*) AS cnt FROM umkm_ads WHERE status = 'nonaktif'`).get()?.cnt ?? 0,
+  );
+  if (pendingCount >= 200) {
+    return {
+      ok: false as const,
+      error: 'Antrean moderasi UMKM sedang penuh. Silakan coba beberapa saat lagi.',
+    };
+  }
+
   const id = `umkm-${randomBytes(6).toString('hex')}`;
   const createdAt = Date.now();
 
+  // Require Admin moderation before public UMKM submissions go live
   db.prepare(
     `INSERT INTO umkm_ads (
       id, name, headline, tagline, category, primary_color, accent_color, link_url, image_data, impressions, status, created_at
-    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'aktif', ?)`,
+    ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, 'nonaktif', ?)`,
   ).run(id, name, headline, tagline, category, primaryColor, accentColor, linkUrl, imageData, createdAt);
 
   return {
     ok: true as const,
+    pendingModeration: true,
     ad: {
       id,
       name,
@@ -207,9 +238,10 @@ export interface AdminUmkmRecord extends ServerUmkmAd {
 export function listAllUmkmAdmin(): AdminUmkmRecord[] {
   const rows = db
     .prepare(
-      `SELECT id, name, headline, tagline, category, primary_color, accent_color, link_url, image_data, impressions, status, created_at
+      `SELECT id, name, headline, tagline, category, primary_color, accent_color, link_url, NULL AS image_data, impressions, status, created_at
        FROM umkm_ads
-       ORDER BY created_at DESC`,
+       ORDER BY created_at DESC
+       LIMIT 200`,
     )
     .all();
   return rows.map((row) => ({

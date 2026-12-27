@@ -30,8 +30,9 @@ export async function renderPlayView(
   }
 
   const game = res.game;
+  const isInternal = game.sourceType === 'internal';
   const safeGameSrc = safeUrl(game.gameUrl);
-  if (!safeGameSrc) {
+  if (!safeGameSrc || (!isInternal && !safeGameSrc.startsWith('https://'))) {
     container.innerHTML = `
       <div class="page-container">
         <div class="empty-card">
@@ -52,10 +53,9 @@ export async function renderPlayView(
   });
   void api.recordPlay(game.slug);
 
-  const isInternal = game.sourceType === 'internal';
   const iframeAttrs = isInternal
     ? `src="${esc(safeGameSrc)}" allow="fullscreen; gamepad; accelerometer; gyroscope; autoplay"`
-    : `src="${esc(safeGameSrc)}" sandbox="allow-scripts allow-same-origin allow-pointer-lock allow-forms allow-popups" allow="fullscreen; gamepad; accelerometer; gyroscope; autoplay" referrerpolicy="no-referrer-when-downgrade"`;
+    : `src="${esc(safeGameSrc)}" sandbox="allow-scripts allow-same-origin allow-pointer-lock" allow="fullscreen; gamepad; accelerometer; gyroscope; autoplay" referrerpolicy="no-referrer"`;
   const badgeTone = game.badge
     ? /POPULER|HOT|TRENDING|POPULAR/i.test(game.badge)
       ? 'badge-amber'

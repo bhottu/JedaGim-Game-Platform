@@ -11,6 +11,17 @@ const ALLOWED_VEHICLES = new Set([
 const SPECIAL_VEHICLE = 'kargo-umkm';
 const BASE_STARTING_SCORE = 12000;
 const SPECIAL_MAX_BONUS = 2000;
+const MIN_REAL_FLIGHT_MS = 17_000;
+const MAX_REAL_FLIGHT_MS = 900_000;
+
+const staleSessionsTimer = setInterval(() => {
+  try {
+    db.prepare(`DELETE FROM sessions WHERE started_at < ?`).run(Date.now() - 24 * 60 * 60 * 1000);
+  } catch {
+    // Ignore transient DB errors
+  }
+}, 60 * 60_000);
+staleSessionsTimer.unref?.();
 
 export function sanitizeNickname(raw: unknown): string {
   const cleaned = String(raw ?? '')
@@ -73,29 +84,48 @@ export function submitScore(input: SubmitScoreInput) {
     };
   }
 
-  let nickname = sanitizeNickname(input.nickname);
-  let vehicleId =
-    typeof input.vehicleId === 'string' && ALLOWED_VEHICLES.has(input.vehicleId)
-      ? input.vehicleId
-      : 'jetpack-rakitan';
-
-  if (sessionId) {
-    const session = db
-      .prepare(`SELECT id, nickname, vehicle_id, completed FROM sessions WHERE id = ?`)
-      .get(sessionId);
-
-    if (session) {
-      if (Number(session.completed) === 1) {
-        return {
-          ok: false as const,
-          error: 'Sesi ini sudah pernah dikirim ke papan skor.',
-        };
-      }
-      nickname = String(session.nickname);
-      vehicleId = String(session.vehicle_id);
-      db.prepare(`UPDATE sessions SET completed = 1 WHERE id = ?`).run(sessionId);
-    }
+  if (!sessionId) {
+    return {
+      ok: false as const,
+      error: 'Sesi permainan tidak valid. Mulai permainan dari lobi.',
+    };
   }
+
+  const session = db
+    .prepare(`SELECT id, nickname, vehicle_id, started_at, completed FROM sessions WHERE id = ?`)
+    .get(sessionId);
+
+  if (!session) {
+    return {
+      ok: false as const,
+      error: 'Sesi permainan tidak ditemukan atau sudah kedaluwarsa.',
+    };
+  }
+  if (Number(session.completed) === 1) {
+    return {
+      ok: false as const,
+      error: 'Sesi ini sudah pernah dikirim ke papan skor.',
+    };
+  }
+
+  const realElapsedMs = Date.now() - Number(session.started_at);
+  if (!Number.isFinite(realElapsedMs) || realElapsedMs < MIN_REAL_FLIGHT_MS || realElapsedMs > MAX_REAL_FLIGHT_MS) {
+    return {
+      ok: false as const,
+      error: 'Durasi sesi server tidak valid (anti-cheat).',
+    };
+  }
+
+  const upd = db.prepare(`UPDATE sessions SET completed = 1 WHERE id = ? AND completed = 0`).run(sessionId);
+  if (Number(upd.changes ?? 0) !== 1) {
+    return {
+      ok: false as const,
+      error: 'Sesi ini sudah pernah dikirim ke papan skor.',
+    };
+  }
+
+  const nickname = String(session.nickname);
+  const vehicleId = String(session.vehicle_id);
 
   const isSpecial = vehicleId === SPECIAL_VEHICLE;
   let score = rawScore;
