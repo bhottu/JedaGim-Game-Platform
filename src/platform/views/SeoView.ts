@@ -169,7 +169,7 @@ export async function renderSeoPanel(
             <div class="form-stack">
               <label class="field">
                 <span>${esc(t('seo.urlLabel'))}</span>
-                <input type="text" id="seo-url" required value="${esc(settings.siteUrl)}" placeholder="https://games.cultiv.id" />
+                <input type="text" id="seo-url" required value="${esc(settings.siteUrl)}" placeholder="https://your-domain.com" />
               </label>
 
               <label class="field">

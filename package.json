@@ -3,7 +3,13 @@
   "version": "1.0.0",
   "private": true,
   "type": "module",
-  "description": "JedaGim — Portal multi-gim web 3D & arcade dengan dashboard Admin, profil pengguna, dan embed URL",
+  "description": "JedaGim — Full-stack multi-game web portal (Three.js 3D + HTTPS embed games) with Admin CMS, bilingual ID/EN UI, infinite scroll, SEO/Sitemap, and banner ad slots",
+  "homepage": "https://games.cultiv.id",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/bhottu/JedaGim-Game-Platform.git"
+  },
   "scripts": {
     "dev:server": "tsx watch server/index.ts",
     "dev:client": "vite",

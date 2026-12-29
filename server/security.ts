@@ -11,6 +11,8 @@ const DEFAULT_ALLOWED_ORIGINS = [
 function buildAllowedOrigins(): Set<string> {
   const set = new Set<string>();
   const rawList = [...DEFAULT_ALLOWED_ORIGINS];
+  const siteUrl = process.env.SITE_URL?.trim();
+  if (siteUrl) rawList.push(siteUrl);
   const envOrigins = process.env.ALLOWED_ORIGINS;
   if (envOrigins) {
     for (const part of envOrigins.split(',')) {

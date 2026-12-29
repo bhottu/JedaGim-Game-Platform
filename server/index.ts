@@ -121,7 +121,7 @@ function enforceRateLimit(
 
 const MUTATING_METHODS = new Set(['POST', 'PATCH', 'PUT', 'DELETE']);
 
-// CSRF & Origin guard on all state-changing API routes (blocks sibling *.cultiv.id & foreign origins)
+// CSRF & Origin guard on all state-changing API routes (blocks unauthorized cross-site origins)
 fastify.addHook('onRequest', async (request, reply) => {
   const path = request.url.split('?')[0] || '/';
   if (!path.startsWith('/api/') || !MUTATING_METHODS.has(request.method)) {

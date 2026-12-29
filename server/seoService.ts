@@ -46,7 +46,7 @@ export interface SeoAuditReport {
 }
 
 const DEFAULT_SETTINGS: SeoSettings = {
-  siteUrl: 'https://games.cultiv.id',
+  siteUrl: process.env.SITE_URL?.trim().replace(/\/+$/, '') || 'https://your-domain.com',
   siteTitle: 'JedaGim — Main 100+ Gim Web 3D & Arcade Gratis di Browser',
   siteDescription:
     'Mainkan 100+ gim web 3D, arcade, balapan, strategi, petualangan, dan kasual gratis langsung dari browser HP & desktop tanpa unduhan di JedaGim.',
@@ -97,7 +97,7 @@ function normalizeSiteUrl(raw: unknown): { ok: true; url: string } | { ok: false
     }
     return { ok: true, url: `${u.protocol}//${u.host}${u.pathname === '/' ? '' : u.pathname.replace(/\/+$/, '')}` };
   } catch {
-    return { ok: false, error: 'Format URL Domain Kanonikal tidak valid (contoh: https://games.cultiv.id).' };
+    return { ok: false, error: 'Format URL Domain Kanonikal tidak valid (contoh: https://your-domain.com).' };
   }
 }
 
@@ -298,7 +298,7 @@ export function computeSeoAudit(): SeoAuditReport {
       summary: isHttpsDomain
         ? `Canonical diatur ke ${settings.siteUrl} (HTTPS aman).`
         : `Domain saat ini (${settings.siteUrl}) belum memakai HTTPS publik.`,
-      actionHint: 'Pastikan URL Domain Kanonikal memakai https://games.cultiv.id tanpa slash di akhir.',
+      actionHint: 'Pastikan URL Domain Kanonikal memakai https://your-domain.com tanpa slash di akhir.',
     },
     {
       id: 'meta-title',

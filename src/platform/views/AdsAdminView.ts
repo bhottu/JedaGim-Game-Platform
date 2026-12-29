@@ -32,7 +32,7 @@ export async function renderAdsAdminPanel(container: HTMLElement) {
         ? { cls: 'badge-green', label: t('ads.statusActive') }
         : { cls: 'badge-amber', label: t('ads.statusNotSet') };
 
-    const safeMeta = esc(settings.monetagVerificationMeta || '333ef7349de6bd93acdd6148ca19f8f8');
+    const safeMeta = esc(settings.monetagVerificationMeta || 'your-monetag-verification-hash');
 
     container.innerHTML = `
       <div class="seo-stack">

@@ -29,13 +29,12 @@ export interface PublicAdsConfig {
 const SETTINGS_KEY = 'ads_settings';
 const VERIFY_TOKEN_RE = /^[A-Za-z0-9._-]{8,128}$/;
 
-// Pre-populated with the games.cultiv.id Monetag Site ID 3641973 verification hash
 const DEFAULT_ADS_SETTINGS: AdsSettings = {
-  monetagEnabled: true,
-  monetagVerificationMeta: '333ef7349de6bd93acdd6148ca19f8f8',
+  monetagEnabled: false,
+  monetagVerificationMeta: '',
   monetagBannerScript: '',
   monetagSwJs: '',
-  topBannerEnabled: true,
+  topBannerEnabled: false,
   topBannerHtml: '',
   topBannerImageUrl: '',
   topBannerLinkUrl: '',

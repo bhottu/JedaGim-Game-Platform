@@ -317,8 +317,8 @@ const id = {
   'ads.monetagPanelHint': 'Gunakan HANYA format In-Page Push (Banner) dari Monetag. Jangan masukkan skrip OnClick/Popunder, MultiTag, atau Vignette agar pemain tidak terganggu pop-up.',
   'ads.monetagEnable': 'Aktifkan injeksi skrip Monetag di halaman publik',
   'ads.monetagMetaLabel': 'Meta Tag Verifikasi Monetag (<meta name="monetag" content="...">)',
-  'ads.monetagMetaPh': '333ef7349de6bd93acdd6148ca19f8f8',
-  'ads.monetagMetaHint': 'Otomatis disuntikkan ke <head> pada semua halaman agar domain games.cultiv.id bisa diverifikasi di Monetag. Boleh tempel hash saja atau tag <meta> utuh.',
+  'ads.monetagMetaPh': 'your-monetag-verification-hash',
+  'ads.monetagMetaHint': 'Otomatis disuntikkan ke <head> pada semua halaman agar domain Anda bisa diverifikasi di Monetag. Boleh tempel hash saja atau tag <meta> utuh.',
   'ads.monetagScriptLabel': 'Skrip Zona Monetag (In-Page Push Banner)',
   'ads.monetagScriptPh': '<script>(function(s){...})...</script>',
   'ads.monetagPlayToggle': 'Aktifkan juga skrip Monetag di halaman main (/play/:slug)',
@@ -346,7 +346,7 @@ const id = {
   'ads.guide1Title': 'Deploy & Cek Meta Verifikasi',
   'ads.guide1Body': 'Kode verifikasi <code>{meta}</code> otomatis terpasang di <code>&lt;head&gt;</code> halaman utama setelah kode ini di-deploy ke server.',
   'ads.guide2Title': 'Verifikasi Domain di Monetag',
-  'ads.guide2Body': 'Buka dashboard Monetag (<code>Site ID 3641973</code>) → pilih metode <strong>Insert code</strong> → klik <strong>Verify</strong> untuk mengaktifkan <code>games.cultiv.id</code>.',
+  'ads.guide2Body': 'Buka dashboard Monetag Anda → pilih metode <strong>Insert code</strong> → klik <strong>Verify</strong> untuk mengaktifkan domain Anda.',
   'ads.guide3Title': 'Buat Zona In-Page Push Saja',
   'ads.guide3Body': 'Klik <strong>+ Add zone</strong> → pilih <strong>In-Page Push (Banner)</strong>. Lewati <em>OnClick (Popunder)</em>, <em>MultiTag</em>, dan <em>Vignette</em> agar situs bebas pop-up.',
   'ads.guide4Title': 'Tempel Skrip di Panel Ini',
@@ -668,8 +668,8 @@ const en: Record<TranslationKey, string> = {
   'ads.monetagPanelHint': 'Use ONLY the In-Page Push (Banner) format from Monetag. Do not paste OnClick/Popunder, MultiTag, or Vignette scripts so players never get pop-ups.',
   'ads.monetagEnable': 'Enable Monetag script injection on public pages',
   'ads.monetagMetaLabel': 'Monetag Verification Meta Tag (<meta name="monetag" content="...">)',
-  'ads.monetagMetaPh': '333ef7349de6bd93acdd6148ca19f8f8',
-  'ads.monetagMetaHint': 'Automatically injected into <head> on all pages so games.cultiv.id can verify in Monetag. Paste either the hash or the full <meta> tag.',
+  'ads.monetagMetaPh': 'your-monetag-verification-hash',
+  'ads.monetagMetaHint': 'Automatically injected into <head> on all pages so your domain can verify in Monetag. Paste either the hash or the full <meta> tag.',
   'ads.monetagScriptLabel': 'Monetag Zone Script (In-Page Push Banner)',
   'ads.monetagScriptPh': '<script>(function(s){...})...</script>',
   'ads.monetagPlayToggle': 'Also load Monetag script on game play pages (/play/:slug)',
@@ -697,7 +697,7 @@ const en: Record<TranslationKey, string> = {
   'ads.guide1Title': 'Deploy & Verify Meta Tag',
   'ads.guide1Body': 'Verification code <code>{meta}</code> is injected into <code>&lt;head&gt;</code> automatically once deployed to your server.',
   'ads.guide2Title': 'Verify Domain in Monetag',
-  'ads.guide2Body': 'Open your Monetag dashboard (<code>Site ID 3641973</code>) → select <strong>Insert code</strong> → click <strong>Verify</strong> to activate <code>games.cultiv.id</code>.',
+  'ads.guide2Body': 'Open your Monetag dashboard → select <strong>Insert code</strong> → click <strong>Verify</strong> to activate your domain.',
   'ads.guide3Title': 'Create In-Page Push Zone Only',
   'ads.guide3Body': 'Click <strong>+ Add zone</strong> → choose <strong>In-Page Push (Banner)</strong>. Skip <em>OnClick (Popunder)</em>, <em>MultiTag</em>, and <em>Vignette</em> to keep the site pop-up free.',
   'ads.guide4Title': 'Paste Script in This Panel',
@@ -835,7 +835,7 @@ export function translateSeoChecklistItem(
         summary: isHttps
           ? `Canonical URL is set to ${settings.siteUrl} (secure HTTPS).`
           : `Current domain (${settings.siteUrl}) does not use public HTTPS yet.`,
-        actionHint: 'Set the Canonical Domain URL to https://games.cultiv.id with no trailing slash.',
+        actionHint: 'Set the Canonical Domain URL to https://your-domain.com with no trailing slash.',
       };
     case 'meta-title':
       return {
